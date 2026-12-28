@@ -99,12 +99,21 @@ struct Resonator2 {
         a = b = 0.0;
     }
 
-    // Seed for immediate full-amplitude output: cosine-phase steady state
+    // Seed to steady-state amplitude by pre-running one full period.
+    // Starting from a=A*r*sin(w), b=0 (prototype approach), advance the
+    // recurrence for N = round(fs/freq) steps so the resonator is already
+    // at full amplitude on the first real tick — avoids the near-silence
+    // at note-on that makes the thwack noise audible as a bare click.
     void seed(double amp, double freq, double fs)
     {
-        double cv = std::cos(2.0 * kPi * freq / fs);
-        a = amp * cv;
-        b = amp * (2.0 * cv * cv - 1.0);
+        double w = 2.0 * kPi * freq / fs;
+        a = amp * r * std::sin(w);
+        b = 0.0;
+        int N = int(std::round(fs / freq));
+        for (int i = 0; i < N; ++i) tick();
+        // rescale to requested amplitude (r^N decay over one period)
+        double rN = std::pow(r, double(N));
+        if (rN > 1e-9) { a /= rN; b /= rN; }
     }
 
     double tick(double in = 0.0)
@@ -558,7 +567,9 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
         v.toneBypass[2] = !params_.toneTreble;
         v.toneBypass[3] = !params_.toneBrilliant;
 
-        v.dwgActive = true;
+        // DWG stage disabled: the modal resonator stage already produces calibrated sound.
+        // The DWG loop needs further work before it can safely replace the modal stage.
+        v.dwgActive = false;
     }
 }
 
