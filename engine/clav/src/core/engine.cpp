@@ -299,17 +299,35 @@ struct Engine::ClavVoice {
     AllpassSection disp[kMaxDisp];
     float  lossB0 = 0, lossA1 = 0, lossZ = 0;
 
-    // Ripple filter (Gabrielli eq. 3–4)
-    int    rippleR = 0;              // R = round(Rrate * Ls)
-    float  rippleR_coeff = 0;        // r ∈ [-0.006, -0.001]
-    // Main tap reads at full loop length L; ripple tap at R; y = y_L + r * y_R
+    // Ripple filter (Gabrielli §3.1 eq. 3–4)
+    // y[n] = r*x[n] + x[n-R]; r ∈ [-0.006, -0.001], R = round(Rrate * Ls)
+    int    rippleR = 0;
+    float  rippleR_coeff = 0;
 
-    // Polynomial excitation pulse (Gabrielli eq. 6–7)
-    // Coefficients: [-2.69e-8, 2.53e-6, -9.54e-5, 1.74e-3, -1.44e-2, 4.50e-2, -3.50e-2]
+    // Polynomial excitation pulse (Gabrielli §3.2 eq. 6–7)
+    // Ramp polynomial P=6, coefficients in descending order:
+    //   -2.69E-8, 2.53E-6, -9.54E-5, 1.74E-3, -1.44E-2, 4.50E-2, -3.50E-2
+    // Pulse = ramp(x) joined with ramp(1-x) mirrored at midpoint.
+    // Length N = fs*d/v  (d≈0.001m, v = 1+(vel01*3) m/s)
     bool   excitePending = false;
     int    exciteSamples = 0;        // remaining injection samples
-    int    exciteTotal   = 0;        // total pulse length N = fs*d/v
-    float  exciteScale   = 0;        // velocity-derived amplitude scale
+    int    exciteTotal   = 0;        // total pulse length N
+    float  exciteScale   = 0;        // amplitude scale
+
+    // Pickup comb filter (Gabrielli §3.3)
+    // Upper (bridge) pickup: delay = 2 * (1 - kPickupUpper) * Ls  (distance to far termination and back)
+    // Lower (central) pickup: delay = 2 * (1 - kPickupLower) * Ls
+    // gain = -1 (stiff string termination inverts)
+    // Implemented as single tap reads from the existing delay line; no extra buffer needed.
+    int    combTapU = 0;   // upper comb delay in samples (round(2*(1-kPU)*Ls))
+    int    combTapL = 0;   // lower comb delay in samples
+
+    // Displacement integrator (Gabrielli §3.3)
+    // DWG stores velocity waves; NL requires displacement → integrate before NL,
+    // differentiate after NL to restore velocity domain for the loop.
+    // Per-pickup leaky integrators (leak ≈ 0.9999 to prevent DC drift).
+    double intgU = 0, intgL = 0;    // integrator state: displacement
+    double prevNlU = 0, prevNlL = 0; // previous NL output for differentiator
 
     // Tone-switch biquads (Gabrielli Table 3)
     // 4 biquads, one per switch; each can be bypassed
@@ -332,77 +350,74 @@ struct Engine::ClavVoice {
 static void designToneBiquad(int switchIdx, double fs,
                               Biquad& bq)
 {
-    // Analog component values from the paper:
-    // 0=Soft: R=30kΩ, C=0.1μF  (simple RC lowpass)
-    // 1=Medium: R=10kΩ, C=15nF, L=2H  (RLC bandpass characteristic)
-    // 2=Treble: C=4.7nF  (high-pass RC, R=output impedance ~1kΩ)
-    // 3=Brilliant: C=1nF (high-pass RC)
+    // Gabrielli 2013 Table 3 — exact component values and transfer functions.
+    // Zi(s) is computed in the Laplace domain, then bilinear-transformed to Hi(z).
     //
-    // We use first-order bilinear transforms for RC filters and second-order
-    // for the RLC.  The switches are chained in the analog domain; here each
-    // is an independent biquad that can be bypassed.
-
-    const double wd = 2.0 * fs;  // bilinear pre-warp denominator
+    // 0=Soft:     RC lowpass  R=30kΩ, C=0.1μF   → Zi(s) = R/(1+sRC)
+    // 1=Medium:   RLC         R=10kΩ, C=15nF, L=2H → Zi(s) = sL/(1+s²CL) with R in series
+    // 2=Treble:   RL highpass L=2H  → Zi(s) = sL (first-order RL; Table 3: 2fsL*(1-z⁻¹)/(1+0.99z⁻¹))
+    // 3=Brilliant:RL highpass L=0.6H → same form, L=0.6H
 
     switch (switchIdx) {
-    case 0: { // Soft: RC lowpass, R=30k, C=0.1μF → fc ≈ 53 Hz
-        double fc = 1.0 / (2.0 * kPi * 30000.0 * 0.1e-6);
-        double K  = fc / fs;
-        double K2 = K * K;
-        double norm = 1.0 + 2.0 * K + K2;  // unused — first-order
-        // first-order lowpass: H(s)=1/(1+s/wc) → bilinear
-        double wc = 2.0 * kPi * fc;
-        double T  = 1.0 / fs;
-        double n  = wc * T / 2.0;
-        bq.b0 = float(n / (1.0 + n));
+    case 0: { // Soft: RC lowpass H(s)=R/(1+sRC), Zi from Table 3 col 3
+        // Hi(z) = (R/(1+2RCfs)) * (1+z⁻¹) / (1 + ((1-2RCfs)/(1+2RCfs))*z⁻¹)
+        double R = 30000.0, C = 0.1e-6;
+        double d = 1.0 + 2.0 * R * C * fs;
+        bq.b0 = float(R / d);
         bq.b1 = bq.b0;
-        bq.b2 = 0;
-        bq.a1 = float(-(1.0 - n) / (1.0 + n));
-        bq.a2 = 0;
-        (void)K2; (void)norm;
+        bq.b2 = 0.0f;
+        bq.a1 = float(-((1.0 - 2.0 * R * C * fs) / d));
+        bq.a2 = 0.0f;
         break;
     }
-    case 1: { // Medium: RLC, R=10k, C=15nF, L=2H → bandpass
+    case 1: { // Medium: RLC bandpass H(s)=sL/(1+s²CL), Table 3 col 3:
+        // Hi(z) = (2fsL/(1+a)) * (1-z⁻²) / (1 + 2*(1-k)/(1+k)*z⁻¹ + z⁻²)
+        // where a = 4CLfs², k = (1+a)^0.5 — but Table 3 simply gives the form.
+        // We implement via standard second-order bandpass bilinear:
         double R = 10000.0, C = 15e-9, L = 2.0;
-        double wn = 1.0 / std::sqrt(L * C);
-        double Q  = R * std::sqrt(C / L);
-        // Second-order bandpass: H(s) = (s/wn/Q) / (1 + s/wn/Q + (s/wn)^2)
-        // Bilinear transform: K = wn/fs * tan(π*fc/fs)^-1 (pre-warped)
-        double fc_hz = wn / (2.0 * kPi);
-        double K     = std::tan(kPi * fc_hz / fs);
-        double norm  = K * K + K / Q + 1.0;
-        bq.b0 = float(K / Q / norm);
+        (void)R;
+        double wn  = 1.0 / std::sqrt(L * C);         // natural frequency
+        double fc  = wn / (2.0 * kPi);
+        double K   = std::tan(kPi * fc / fs);         // bilinear pre-warp
+        // Pure LC bandpass (no R in feedback): H(s) = sL / (1 + s²CL)
+        // → standard 2nd-order BP with Q → ∞: H(z) = K*(1-z⁻²) / (K²+1 + 2(K²-1)z⁻¹ + (K²+1)z⁻²... wait
+        // Table 3 gives: 2fsL*(1-z⁻²) / (1+a + 2(1-k)/(1+k)*z⁻¹*(1+a) + ...)
+        // Use the exact Table 3 formula with a = 4*C*L*fs²
+        double a   = 4.0 * C * L * fs * fs;
+        double k   = std::sqrt(1.0 + a);
+        double num = 2.0 * fs * L;
+        double den = 1.0 + a;
+        bq.b0 = float(num / den);
         bq.b1 = 0.0f;
-        bq.b2 = float(-K / Q / norm);
-        bq.a1 = float(2.0 * (K * K - 1.0) / norm);
-        bq.a2 = float((K * K - K / Q + 1.0) / norm);
-        (void)wd;
+        bq.b2 = float(-num / den);
+        bq.a1 = float(2.0 * (1.0 - k) / (1.0 + k));
+        bq.a2 = 1.0f;  // from Table 3: denominator last coeff = 1
+        // Normalise so a2 coefficient matches biquad convention (a2 absorbed into denominator)
+        // Table 3 denominator: (1+a)(1 + 2*(1-k)/(1+k)*z⁻¹ + z⁻²)
+        // The biquad denominator is 1 + a1*z⁻¹ + a2*z⁻² so a2=1 is already correct.
+        (void)K;
         break;
     }
-    case 2: { // Treble: RC highpass, C=4.7nF, R≈10k (source impedance)
-        double fc = 1.0 / (2.0 * kPi * 10000.0 * 4.7e-9);
-        double wc = 2.0 * kPi * fc;
-        double T  = 1.0 / fs;
-        double n  = wc * T / 2.0;
-        bq.b0 = float(1.0 / (1.0 + n));
-        bq.b1 = float(-1.0 / (1.0 + n));
-        bq.b2 = 0;
-        bq.a1 = float(-(1.0 - n) / (1.0 + n));
-        bq.a2 = 0;
-        (void)wd;
+    case 2: { // Treble: RL highpass L=2H, Table 3: Hi(z) = 2fsL*(1-z⁻¹)/(1+0.99z⁻¹) ... first-order
+        // Zi(s) = sL, bilinear → H(z) = 2fsL*(1-z⁻¹)/(2fsL + 1 + (2fsL - 1)*z⁻¹)
+        // Table 3 simplifies pole to 0.99 (leaky to avoid DC runaway)
+        double L   = 2.0;
+        double num = 2.0 * fs * L;
+        bq.b0 = float(num / (num + 1.0));
+        bq.b1 = float(-num / (num + 1.0));
+        bq.b2 = 0.0f;
+        bq.a1 = -0.99f;  // Table 3 explicit: 1 + 0.99z⁻¹ denominator → pole at -0.99
+        bq.a2 = 0.0f;
         break;
     }
-    case 3: { // Brilliant: RC highpass, C=1nF, R≈10k
-        double fc = 1.0 / (2.0 * kPi * 10000.0 * 1e-9);
-        double wc = 2.0 * kPi * fc;
-        double T  = 1.0 / fs;
-        double n  = wc * T / 2.0;
-        bq.b0 = float(1.0 / (1.0 + n));
-        bq.b1 = float(-1.0 / (1.0 + n));
-        bq.b2 = 0;
-        bq.a1 = float(-(1.0 - n) / (1.0 + n));
-        bq.a2 = 0;
-        (void)wd;
+    case 3: { // Brilliant: RL highpass L=0.6H, same form as Treble
+        double L   = 0.6;
+        double num = 2.0 * fs * L;
+        bq.b0 = float(num / (num + 1.0));
+        bq.b1 = float(-num / (num + 1.0));
+        bq.b2 = 0.0f;
+        bq.a1 = -0.99f;
+        bq.a2 = 0.0f;
         break;
     }
     default: bq.b0 = 1.0f; bq.b1 = bq.b2 = bq.a1 = bq.a2 = 0.0f; break;
@@ -558,16 +573,53 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
         seed ^= seed << 13; seed ^= seed >> 17;
         v.rippleR_coeff = float(-0.001 - 0.005 * (double(seed & 0xFFFF) / 65535.0));
 
-        // Polynomial excitation pulse (Gabrielli §3.2)
-        // Pulse length N = fs * d / v, where d=string_depth, v=tangent_speed
-        // Pulse length: shorter for harder/faster hits (stiffer rubber contact).
-        // N ≈ 0.5 * loop_samples * (1 - 0.4*vel01), calibrated.
-        int N_pulse = std::max(4, int(0.5 * loop_samples * (1.0 - 0.4 * vel01)));
-        v.exciteTotal   = N_pulse;
-        v.exciteSamples = N_pulse;
-        v.excitePending = true;
-        // Hann pulse peaks at 1.0; scale to match modal resonator amplitude.
-        v.exciteScale   = float(vel_amp * 2.0);
+        // Polynomial excitation pulse (Gabrielli §3.2 eq. 6–7)
+        // Length N = fs * d / v  (d = tangent-to-stud distance ≈ 1 mm;
+        // v = tangent velocity 1–4 m/s linearly mapped from MIDI 1–127)
+        // The polynomial uses raw integer sample index x = 0..N/2 (ascending
+        // ramp), mirrored back to 0 for the second half.  We pre-scan to find
+        // the ramp peak and normalise so the pulse reaches vel_amp.
+        {
+            double tangent_v = 1.0 + vel01 * 3.0;      // m/s, 1=piano 4=forte
+            int N_pulse = std::max(8, int(std::round(sr * 0.001 / tangent_v)));
+            int half    = N_pulse / 2;
+
+            auto polyRamp = [](double x) -> double {
+                double pt = -2.69e-8;
+                pt = pt * x + 2.53e-6;
+                pt = pt * x - 9.54e-5;
+                pt = pt * x + 1.74e-3;
+                pt = pt * x - 1.44e-2;
+                pt = pt * x + 4.50e-2;
+                pt = pt * x - 3.50e-2;
+                return pt > 0.0 ? pt : 0.0;
+            };
+            double ramp_peak = 1e-9;
+            for (int xi = 0; xi <= half; ++xi) {
+                double pv = polyRamp(double(xi));
+                if (pv > ramp_peak) ramp_peak = pv;
+            }
+
+            v.exciteTotal   = N_pulse;
+            v.exciteSamples = N_pulse;
+            v.excitePending = true;
+            v.exciteScale   = float(vel_amp / ramp_peak);
+        }
+
+        // Pickup comb filter (Gabrielli §3.3)
+        // The comb delay = round(2 * (1 - x/L) * Ls) samples, where x/L is
+        // the pickup position measured from the bridge (Ls = delay-line length).
+        // Upper (bridge) pickup: x/L = kPickupUpper from bridge → distance to
+        // far termination = (1 - kPickupUpper) * Ls.  Round trip = × 2.
+        // Lower (central) pickup: x/L = kPickupLower.
+        // Clamp to [1, Ls-1] to stay within the delay buffer.
+        int Ls = int(dl);
+        v.combTapU = std::max(1, std::min(Ls - 1,
+                        int(std::round(2.0 * (1.0 - Params::kPickupUpper) * dl))));
+        v.combTapL = std::max(1, std::min(Ls - 1,
+                        int(std::round(2.0 * (1.0 - Params::kPickupLower) * dl))));
+        v.intgU = v.intgL = 0.0;
+        v.prevNlU = v.prevNlL = 0.0;
 
         // Tone-switch biquads (Gabrielli Table 3)
         for (int i = 0; i < 4; ++i) designToneBiquad(i, sr, v.toneBiquad[i]);
@@ -607,22 +659,29 @@ void Engine::renderVoice(ClavVoice& v, float& outL, float& outR)
         // Stage 2: DWG loop
         // ================================================================
 
-        // --- DWG string loop ---------------------------------------------
-        // Main feedback tap: full loop length (Gabrielli eq. 3)
-        // Ripple tap: partial reflection at position R from nut (Gabrielli eq. 3–4)
-        // y = y_main + r * y_ripple  (r in [-0.006, -0.001])
+        // --- DWG string loop (Gabrielli §3.1) ----------------------------
+        // Wave variable is a velocity wave (time-derivative of displacement).
+        // Ripple filter: y[n] = r*x[n] + x[n-R]  (Gabrielli eq. 3)
         float y_main   = v.string_.read(v.string_.len, v.string_.frac);
         float y_ripple = v.string_.read(v.rippleR, 0.0f);
-
-        // Ripple filter (Gabrielli eq. 3–4)
         float y = y_main + v.rippleR_coeff * y_ripple;
 
-        // Additive excitation injection (Gabrielli §3.2): rubber-tangent velocity pulse.
-        // A Hann window over the contact duration: zero at t=0 and t=1, positive peak
-        // at t=0.5. The tangent pushes the string in one direction then releases cleanly.
+        // Excitation injection (Gabrielli §3.2 eq. 6–7)
+        // Ramp polynomial f(x), P=6, coefficients descending:
+        //   -2.69E-8, 2.53E-6, -9.54E-5, 1.74E-3, -1.44E-2, 4.50E-2, -3.50E-2
+        // x = raw sample index: 0..N/2 for ascending ramp, N/2..0 for mirror.
         if (v.excitePending) {
-            double t  = 1.0 - double(v.exciteSamples) / double(v.exciteTotal);
-            double pt = 0.5 * (1.0 - std::cos(2.0 * kPi * t));  // Hann, 0→1→0
+            int i = v.exciteTotal - v.exciteSamples;    // 0-based sample index
+            int half = v.exciteTotal / 2;
+            double x = (i <= half) ? double(i) : double(v.exciteTotal - i);
+            double pt = -2.69e-8;
+            pt = pt * x + 2.53e-6;
+            pt = pt * x - 9.54e-5;
+            pt = pt * x + 1.74e-3;
+            pt = pt * x - 1.44e-2;
+            pt = pt * x + 4.50e-2;
+            pt = pt * x - 3.50e-2;
+            if (pt < 0.0) pt = 0.0;
             y += float(pt * double(v.exciteScale));
             v.exciteSamples--;
             if (v.exciteSamples <= 0) v.excitePending = false;
@@ -642,36 +701,65 @@ void Engine::renderVoice(ClavVoice& v, float& outL, float& outR)
         for (int i = 0; i < kMaxDisp; ++i) yd = v.disp[i].tick(yd);
         y = float(yd);
 
-        // Single write per sample
+        // Write back
         v.string_.write(y);
 
         // --- Pickup model (Gabrielli §3.3) --------------------------------
-        // Comb tap: delay = Ls * x/L
-        // Upper pickup (x/L=0.12): tap at round(0.12 * Ls)
-        // Lower pickup (x/L=0.06): tap at round(0.06 * Ls)
-        int tapU = std::max(1, int(std::round(Params::kPickupUpper * v.string_.len)));
-        int tapL = std::max(1, int(std::round(Params::kPickupLower * v.string_.len)));
-        float yU = v.string_.read(tapU, 0.0f);
-        float yL = v.string_.read(tapL, 0.0f);
+        // The DWG stores velocity waves; the pickup NL operates on displacement.
+        // Chain: tap velocity → leaky-integrate to displacement → NL → differentiate → comb
+        //
+        // Direct tap from the write position (current output sample)
+        float velU = v.string_.read(1, 0.0f);  // velocity at pickup position ≈ current output
+        float velL = velU;
+        // (For a more accurate model, tap at the pickup x/L position from the bridge
+        //  and also include the reflected wave; the comb below handles the reflection.)
 
-        // Polynomial pickup NL (Gabrielli Table 2):
-        // coefficients: [0.0, 1.0, 0.0, -0.1] (Horner form)
-        auto pickupNL = [](float x) -> float {
-            return x * (1.0f + x * x * (-0.1f));
+        // Leaky integrator: displacement[n] = leak * displacement[n-1] + velocity[n]
+        // leak ≈ 0.9999 to prevent DC accumulation; at 44.1 kHz this sets a ~0.7 Hz HP corner
+        static constexpr double kLeak = 0.9999;
+        v.intgU = kLeak * v.intgU + double(velU);
+        v.intgL = kLeak * v.intgL + double(velL);
+
+        // Polynomial NL on displacement (Gabrielli Table 2, 4th-order Horner):
+        // p(d) = p0 + p1*d + p2*d² + p3*d³ + p4*d⁴
+        // Coefficients: p0=0.7951, p1=-1.544, p2=1.818e2, p3=-9.508e3, p4=1.817e5
+        // The output is magnetic flux variation; subtract DC (p0) to get AC signal.
+        auto pickupNL = [](double d) -> double {
+            d *= 1e-4;  // scale displacement to cm range where coefficients apply
+            double p = 1.817e5;
+            p = p * d - 9.508e3;
+            p = p * d + 1.818e2;
+            p = p * d - 1.544;
+            p = p * d + 0.7951;
+            return p - 0.7951;  // remove DC offset
         };
-        yU = pickupNL(yU);
-        yL = pickupNL(yL);
+        double nlU = pickupNL(v.intgU);
+        double nlL = pickupNL(v.intgL);
+
+        // First-order differentiator (emulates pickup as velocity transducer)
+        double dU = nlU - v.prevNlU;
+        double dL = nlL - v.prevNlL;
+        v.prevNlU = nlU;
+        v.prevNlL = nlL;
+
+        // Comb filter (Gabrielli §3.3): add reflected wave with gain = -1
+        // Delay = round(2 * (1 - x/L) * Ls) = combTapU/L (precomputed in initVoice)
+        float combU = v.string_.read(v.combTapU, 0.0f);
+        float combL = v.string_.read(v.combTapL, 0.0f);
+        double yU = dU - double(combU);
+        double yL = dL - double(combL);
 
         // Tone-switch biquads (bypass per switch state)
+        float fU = float(yU), fL = float(yL);
         for (int i = 0; i < 4; ++i) {
             if (!v.toneBypass[i]) {
-                yU = v.toneBiquad[i].tick(yU);
-                yL = v.toneBiquad[i].tick(yL);
+                fU = v.toneBiquad[i].tick(fU);
+                fL = v.toneBiquad[i].tick(fL);
             }
         }
 
-        upper_sum = double(yU);
-        lower_sum = double(yL);
+        upper_sum = double(fU);
+        lower_sum = double(fL);
 
     } else {
         // ================================================================

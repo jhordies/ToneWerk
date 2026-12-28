@@ -16,18 +16,19 @@ namespace pmp {
 
 void Params::fillB()
 {
-    // Anchor points from the paper (midi note, B value).
-    // The wound/unwound boundary near D3 causes a step; paper gives two entries
-    // at D3 (MIDI 62): wound=5.73e-5 and unwound=3.82e-5. We model this as a
-    // discontinuity at key index 21 (D3 = MIDI 62, index = 62-41 = 21).
+    // Anchor points from Gabrielli 2013 Table 1.
+    // The wound/unwound transition near D3 produces a step: the paper lists two
+    // entries at D3 — 9e-5 (wound, last wound string) and 1e-4 (unwound, first
+    // unwound string). We place the wound value at MIDI 62 (index 21) and the
+    // unwound value at MIDI 63 (index 22).
     struct Anchor { int idx; double b; };
     static constexpr Anchor kAnchors[] = {
-        {  0, 5.57e-5 },  // F1  (MIDI 41) — wound
-        {  4, 4.42e-5 },  // A1  (MIDI 45) — wound
-        { 21, 5.73e-5 },  // D3  (MIDI 62) — wound  (last wound string)
-        { 22, 3.82e-5 },  // D3  (MIDI 62+1 = 63) — unwound (first unwound)
-        { 48, 1.26e-4 },  // F5  (MIDI 89)
-        { 59, 2.17e-4 },  // E6  (MIDI 100)
+        {  0, 5.0e-4 },  // F1  (MIDI 41) — Table 1: 5E-4
+        {  4, 2.0e-4 },  // A1  (MIDI 45) — Table 1: 2E-4
+        { 21, 9.0e-5 },  // D3  (MIDI 62) — Table 1: 9E-5 (wound)
+        { 22, 1.0e-4 },  // D3+ (MIDI 63) — Table 1: 1E-4 (unwound)
+        { 48, 9.0e-5 },  // F5  (MIDI 89) — Table 1: 9E-5
+        { 59, 8.0e-5 },  // E6  (MIDI 100) — Table 1: 8E-5
     };
     static constexpr int kN = int(sizeof kAnchors / sizeof kAnchors[0]);
 
