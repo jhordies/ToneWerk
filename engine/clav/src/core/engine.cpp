@@ -272,11 +272,13 @@ struct Engine::ClavVoice {
     double damp_env = 0;              // release progress
     double damp_rate = 0;             // per-sample mute increment
 
-    // --- rubber-tip thwack transient -----------------------------------------
-    bool     striking = false;
-    uint32_t strikeSamples = 0;
-    uint32_t strikeTotal   = 0;
-    double   snLp = 0, snHp = 0;     // bandpass noise state
+    // --- rubber-tip contact thud: single decaying impulse, bandpass filtered --
+    // A short exponential decay (not a sustained noise burst) avoids a bare
+    // click transient that is audible before/after the string tone.
+    double thudEnv  = 0;    // exponential envelope, set at note-on
+    double thudDecay = 0;   // per-sample decay coefficient
+    double thudLp   = 0;    // one-pole LP ~3 kHz (rubber softness)
+    double thudHp   = 0;    // one-pole HP ~800 Hz (removes DC thump)
 
     // --- cross-partial beating ------------------------------------------------
     double beatPhase[kNumPartials] = {};
@@ -450,12 +452,17 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
     double freqs[kNumPartials];
     stringFreqs(freq, freqs);
 
-    // --- rubber-tip thwack: 2–5 ms burst, velocity-scaled length --------
-    double burst_ms = 2.0 + 3.0 * (1.0 - vel01);
-    v.strikeTotal   = uint32_t(burst_ms * 0.001 * sr);
-    if (v.strikeTotal < 2) v.strikeTotal = 2;
-    v.strikeSamples = v.strikeTotal;
-    v.striking      = true;
+    // --- rubber-tip contact thud: exponential decay ~1.5–3 ms -----------
+    // Harder/faster key → shorter, brighter contact. Modeled as a single
+    // exponential burst through a bandpass (LP ~3 kHz, HP ~800 Hz) so the
+    // thud energy decays together with the string onset — no separate noise.
+    {
+        double decay_ms = 1.5 + 2.0 * (1.0 - vel01);  // 1.5 ms hard → 3.5 ms soft
+        v.thudDecay = std::exp(-1.0 / (decay_ms * 0.001 * sr));
+        v.thudEnv   = double(params_.hammerNoise) * (0.6 + 0.4 * vel01) * 0.08;
+        v.thudLp    = 0.0;
+        v.thudHp    = 0.0;
+    }
 
     // --- modal resonator setup (Stage 1) --------------------------------
     double tau_fund = params_.tauFundBass
@@ -579,20 +586,18 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
 
 void Engine::renderVoice(ClavVoice& v, float& outL, float& outR)
 {
-    // --- rubber-tip thwack: bandpass noise ~1–4 kHz ----------------------
+    // --- rubber-tip contact thud: exponential decay, bandpass filtered ---
+    // LP ~3 kHz (rubber softness), HP ~800 Hz (no DC). Decays together with
+    // the string onset so the attack is a cohesive percussive transient.
     double strike_noise = 0.0;
-    if (v.striking) {
-        v.strikeSamples--;
-        if (v.strikeSamples == 0) v.striking = false;
-        double w = double(xrand(rng_));
-        // LP ~4 kHz
-        v.snLp += 0.44 * (w - v.snLp);
-        // HP ~1 kHz (subtract slower LP)
-        v.snHp += 0.12 * (v.snLp - v.snHp);
-        double bp  = v.snLp - v.snHp;
-        double env = double(v.strikeSamples) / double(v.strikeTotal);
-        strike_noise = bp * double(params_.hammerNoise) * env
-                     * (0.5 + 0.5 * v.vel) * 2.4;
+    if (v.thudEnv > 1e-7) {
+        // LP coeff for ~3 kHz at 44.1 kHz: 1 - exp(-2π*3000/44100) ≈ 0.350
+        // HP coeff for ~800 Hz at 44.1 kHz: 1 - exp(-2π*800/44100) ≈ 0.113
+        double impulse = v.thudEnv;
+        v.thudLp += 0.350 * (impulse - v.thudLp);
+        v.thudHp += 0.113 * (v.thudLp - v.thudHp);
+        strike_noise = v.thudLp - v.thudHp;
+        v.thudEnv *= v.thudDecay;
     }
 
     double upper_sum = 0.0, lower_sum = 0.0;
