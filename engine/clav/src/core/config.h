@@ -5,9 +5,9 @@
 
 namespace pmp {
 
-static constexpr int kFirstKey  = 41;   // F1
-static constexpr int kLastKey   = 100;  // E6
-static constexpr int kNumKeys   = kLastKey - kFirstKey + 1;  // 60
+static constexpr int kFirstKey  = 28;   // E1 (MIDI, C4=60) — matches hybrid Clavinet bank keys.lo
+static constexpr int kLastKey   = 100;  // E7 (MIDI, C4=60)
+static constexpr int kNumKeys   = kLastKey - kFirstKey + 1;  // 73
 
 static constexpr int kNumPartials = 6;  // modal stage: 6 partials per voice
 static constexpr int kMaxDisp     = 4;  // allpass dispersion stages (DWG stage)

@@ -11,24 +11,25 @@ namespace pmp {
 
 // ----------------------------------------------------------------------------
 // Inharmonicity B — Gabrielli 2013 Table 1 anchor points
-// Key index = MIDI note - kFirstKey (F1=0 ... E6=59)
+// Key index = MIDI note - kFirstKey (E1=0 ... E7=72, MIDI 28–100, C4=60)
 // ----------------------------------------------------------------------------
 
 void Params::fillB()
 {
-    // Anchor points from Gabrielli 2013 Table 1.
+    // Anchor points from Gabrielli 2013 Table 1 (indices relative to kFirstKey=28).
+    // Bass extension E1–E2 (MIDI 28–40) is extrapolated: B increases toward the
+    // bass end due to heavier wound strings (8e-4 at E1, interpolated to 5e-4 at F2).
     // The wound/unwound transition near D3 produces a step: the paper lists two
-    // entries at D3 — 9e-5 (wound, last wound string) and 1e-4 (unwound, first
-    // unwound string). We place the wound value at MIDI 62 (index 21) and the
-    // unwound value at MIDI 63 (index 22).
+    // entries at D3 — 9e-5 (wound) and 1e-4 (unwound).
     struct Anchor { int idx; double b; };
     static constexpr Anchor kAnchors[] = {
-        {  0, 5.0e-4 },  // F1  (MIDI 41) — Table 1: 5E-4
-        {  4, 2.0e-4 },  // A1  (MIDI 45) — Table 1: 2E-4
-        { 21, 9.0e-5 },  // D3  (MIDI 62) — Table 1: 9E-5 (wound)
-        { 22, 1.0e-4 },  // D3+ (MIDI 63) — Table 1: 1E-4 (unwound)
-        { 48, 9.0e-5 },  // F5  (MIDI 89) — Table 1: 9E-5
-        { 59, 8.0e-5 },  // E6  (MIDI 100) — Table 1: 8E-5
+        {  0, 8.0e-4 },  // E1  (MIDI  28) — extrapolated bass
+        { 13, 5.0e-4 },  // F2  (MIDI  41) — Table 1: 5E-4
+        { 17, 2.0e-4 },  // A2  (MIDI  45) — Table 1: 2E-4
+        { 34, 9.0e-5 },  // D3  (MIDI  62) — Table 1: 9E-5 (wound)
+        { 35, 1.0e-4 },  // D3+ (MIDI  63) — Table 1: 1E-4 (unwound)
+        { 61, 9.0e-5 },  // F6  (MIDI  89) — Table 1: 9E-5
+        { 72, 8.0e-5 },  // E7  (MIDI 100) — Table 1: 8E-5
     };
     static constexpr int kN = int(sizeof kAnchors / sizeof kAnchors[0]);
 

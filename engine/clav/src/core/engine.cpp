@@ -319,15 +319,19 @@ struct Engine::ClavVoice {
     // Lower (central) pickup: delay = 2 * (1 - kPickupLower) * Ls
     // gain = -1 (stiff string termination inverts)
     // Implemented as single tap reads from the existing delay line; no extra buffer needed.
-    int    combTapU = 0;   // upper comb delay in samples (round(2*(1-kPU)*Ls))
+    int    combTapU = 0;   // upper comb delay in samples (round(2*kPU*Ls))
     int    combTapL = 0;   // lower comb delay in samples
 
     // Displacement integrator (Gabrielli §3.3)
     // DWG stores velocity waves; NL requires displacement → integrate before NL,
     // differentiate after NL to restore velocity domain for the loop.
-    // Per-pickup leaky integrators (leak ≈ 0.9999 to prevent DC drift).
-    double intgU = 0, intgL = 0;    // integrator state: displacement
-    double prevNlU = 0, prevNlL = 0; // previous NL output for differentiator
+    // DC-blocking integrator: intg[n] = leak*intg[n-1] + vel[n] - leak*vel[n-1]
+    // This is a first-order HP (corner ~0.7 Hz) that rejects any DC in the
+    // excitation polynomial, preventing NL explosion after key-on.
+    double intgU = 0, intgL = 0;        // integrator state: displacement
+    double prevVelU = 0, prevVelL = 0;  // previous velocity sample for DC block
+    double prevNlU = 0, prevNlL = 0;   // previous NL output for differentiator
+    double shelfU = 0, shelfL = 0;     // shelved-differentiator LP state
 
     // Tone-switch biquads (Gabrielli Table 3)
     // 4 biquads, one per switch; each can be bypassed
@@ -370,32 +374,27 @@ static void designToneBiquad(int switchIdx, double fs,
         bq.a2 = 0.0f;
         break;
     }
-    case 1: { // Medium: RLC bandpass H(s)=sL/(1+s²CL), Table 3 col 3:
-        // Hi(z) = (2fsL/(1+a)) * (1-z⁻²) / (1 + 2*(1-k)/(1+k)*z⁻¹ + z⁻²)
-        // where a = 4CLfs², k = (1+a)^0.5 — but Table 3 simply gives the form.
-        // We implement via standard second-order bandpass bilinear:
-        double R = 10000.0, C = 15e-9, L = 2.0;
-        (void)R;
-        double wn  = 1.0 / std::sqrt(L * C);         // natural frequency
-        double fc  = wn / (2.0 * kPi);
-        double K   = std::tan(kPi * fc / fs);         // bilinear pre-warp
-        // Pure LC bandpass (no R in feedback): H(s) = sL / (1 + s²CL)
-        // → standard 2nd-order BP with Q → ∞: H(z) = K*(1-z⁻²) / (K²+1 + 2(K²-1)z⁻¹ + (K²+1)z⁻²... wait
-        // Table 3 gives: 2fsL*(1-z⁻²) / (1+a + 2(1-k)/(1+k)*z⁻¹*(1+a) + ...)
-        // Use the exact Table 3 formula with a = 4*C*L*fs²
-        double a   = 4.0 * C * L * fs * fs;
-        double k   = std::sqrt(1.0 + a);
-        double num = 2.0 * fs * L;
-        double den = 1.0 + a;
-        bq.b0 = float(num / den);
-        bq.b1 = 0.0f;
-        bq.b2 = float(-num / den);
-        bq.a1 = float(2.0 * (1.0 - k) / (1.0 + k));
-        bq.a2 = 1.0f;  // from Table 3: denominator last coeff = 1
-        // Normalise so a2 coefficient matches biquad convention (a2 absorbed into denominator)
-        // Table 3 denominator: (1+a)(1 + 2*(1-k)/(1+k)*z⁻¹ + z⁻²)
-        // The biquad denominator is 1 + a1*z⁻¹ + a2*z⁻² so a2=1 is already correct.
-        (void)K;
+    case 1: { // Medium: LC bandpass (Table 3 col 3), fc≈919 Hz, Q=20
+        // The pure-LC transfer function has poles exactly on the unit circle
+        // (undamped, rings forever).  Add a small series R for Q=20 to keep
+        // poles strictly inside the unit circle while preserving the character.
+        // Standard 2nd-order BP bilinear (Audio EQ Cookbook):
+        //   H(z) = (r/Q)/(A) * (1 - z⁻²) / (1 + (B/A)*z⁻¹ + (C/A)*z⁻²)
+        // where r = K/wc, K = wc/tan(π*fc/fs), A = r²+r/Q+1, B = 2-2r², C = r²-r/Q+1
+        double C_val = 15e-9, L_val = 2.0;
+        double wc  = 1.0 / std::sqrt(L_val * C_val);
+        double fc  = wc / (2.0 * kPi);
+        double Q   = 20.0;
+        double K   = wc / std::tan(kPi * fc / fs);
+        double r   = K / wc;
+        double A   = r*r + r/Q + 1.0;
+        double B   = 2.0 - 2.0*r*r;
+        double Cv  = r*r - r/Q + 1.0;
+        bq.b0 =  float((r/Q) / A);
+        bq.b1 =  0.0f;
+        bq.b2 = -float((r/Q) / A);
+        bq.a1 =  float(B / A);
+        bq.a2 =  float(Cv / A);
         break;
     }
     case 2: { // Treble: RL highpass L=2H, Table 3: Hi(z) = 2fsL*(1-z⁻¹)/(1+0.99z⁻¹) ... first-order
@@ -607,19 +606,21 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
         }
 
         // Pickup comb filter (Gabrielli §3.3)
-        // The comb delay = round(2 * (1 - x/L) * Ls) samples, where x/L is
-        // the pickup position measured from the bridge (Ls = delay-line length).
-        // Upper (bridge) pickup: x/L = kPickupUpper from bridge → distance to
-        // far termination = (1 - kPickupUpper) * Ls.  Round trip = × 2.
-        // Lower (central) pickup: x/L = kPickupLower.
+        // The comb delay = round(2 * (x/L) * Ls) samples, where x/L is the
+        // pickup position measured from the bridge. The reflected wave travels
+        // from the pickup to the bridge (distance x/L) and back = round trip 2*x/L.
+        // Upper (bridge) pickup: x/L = kPickupUpper from bridge.
+        // Lower (central) pickup: x/L = kPickupLower from bridge.
         // Clamp to [1, Ls-1] to stay within the delay buffer.
         int Ls = int(dl);
         v.combTapU = std::max(1, std::min(Ls - 1,
-                        int(std::round(2.0 * (1.0 - Params::kPickupUpper) * dl))));
+                        int(std::round(2.0 * Params::kPickupUpper * dl))));
         v.combTapL = std::max(1, std::min(Ls - 1,
-                        int(std::round(2.0 * (1.0 - Params::kPickupLower) * dl))));
+                        int(std::round(2.0 * Params::kPickupLower * dl))));
         v.intgU = v.intgL = 0.0;
+        v.prevVelU = v.prevVelL = 0.0;
         v.prevNlU = v.prevNlL = 0.0;
+        v.shelfU = v.shelfL = 0.0;
 
         // Tone-switch biquads (Gabrielli Table 3)
         for (int i = 0; i < 4; ++i) designToneBiquad(i, sr, v.toneBiquad[i]);
@@ -706,44 +707,64 @@ void Engine::renderVoice(ClavVoice& v, float& outL, float& outR)
 
         // --- Pickup model (Gabrielli §3.3) --------------------------------
         // The DWG stores velocity waves; the pickup NL operates on displacement.
-        // Chain: tap velocity → leaky-integrate to displacement → NL → differentiate → comb
+        // Chain: tap velocity → leaky-integrate → NL → shelved-differentiate → comb
         //
-        // Direct tap from the write position (current output sample)
-        float velU = v.string_.read(1, 0.0f);  // velocity at pickup position ≈ current output
+        // Tap the current DWG output (velocity wave at the string centre)
+        float velU = v.string_.read(1, 0.0f);
         float velL = velU;
-        // (For a more accurate model, tap at the pickup x/L position from the bridge
-        //  and also include the reflected wave; the comb below handles the reflection.)
 
-        // Leaky integrator: displacement[n] = leak * displacement[n-1] + velocity[n]
-        // leak ≈ 0.9999 to prevent DC accumulation; at 44.1 kHz this sets a ~0.7 Hz HP corner
+        // DC-blocking integrator: intg[n] = leak*(intg[n-1] + vel[n] - vel[n-1])
+        // Equivalent to a leaky integrator followed by a one-zero HP; the HP zero
+        // cancels the DC gain so any constant excitation offset cannot accumulate.
+        // Corner frequency ~0.7 Hz — passes all audible content unchanged.
         static constexpr double kLeak = 0.9999;
-        v.intgU = kLeak * v.intgU + double(velU);
-        v.intgL = kLeak * v.intgL + double(velL);
+        double dvelU = double(velU) - v.prevVelU;
+        double dvelL = double(velL) - v.prevVelL;
+        v.prevVelU = double(velU);
+        v.prevVelL = double(velL);
+        v.intgU = kLeak * (v.intgU + dvelU);
+        v.intgL = kLeak * (v.intgL + dvelL);
 
         // Polynomial NL on displacement (Gabrielli Table 2, 4th-order Horner):
-        // p(d) = p0 + p1*d + p2*d² + p3*d³ + p4*d⁴
-        // Coefficients: p0=0.7951, p1=-1.544, p2=1.818e2, p3=-9.508e3, p4=1.817e5
-        // The output is magnetic flux variation; subtract DC (p0) to get AC signal.
+        // p(d) = p0 + p1*d + p2*d² + p3*d³ + p4*d⁴, subtract p0 for AC output.
+        // Scale 0.00227 converts raw integrator samples to cm (derived from physical
+        // string velocity ~0.3 m/s at forte corresponding to vel_amp=0.021).
+        // Clamp before NL: the 4th-order polynomial explodes for |d|>~0.015 cm;
+        // hard-clamp intg to ±7 (d_cm=0.016) to guarantee bounded output.
+        static constexpr double kIntgMax = 7.0;
+        double clampU = v.intgU < -kIntgMax ? -kIntgMax : (v.intgU > kIntgMax ? kIntgMax : v.intgU);
+        double clampL = v.intgL < -kIntgMax ? -kIntgMax : (v.intgL > kIntgMax ? kIntgMax : v.intgL);
         auto pickupNL = [](double d) -> double {
-            d *= 1e-4;  // scale displacement to cm range where coefficients apply
+            d *= 0.00227;
             double p = 1.817e5;
             p = p * d - 9.508e3;
             p = p * d + 1.818e2;
             p = p * d - 1.544;
             p = p * d + 0.7951;
-            return p - 0.7951;  // remove DC offset
+            return p - 0.7951;
         };
-        double nlU = pickupNL(v.intgU);
-        double nlL = pickupNL(v.intgL);
+        double nlU = pickupNL(clampU);
+        double nlL = pickupNL(clampL);
 
-        // First-order differentiator (emulates pickup as velocity transducer)
-        double dU = nlU - v.prevNlU;
-        double dL = nlL - v.prevNlL;
+        // Shelved differentiator: flat below ~1 kHz, rising +6 dB/oct up to ~6 kHz,
+        // then flat (shelf).  A bare differentiator y[n]=x[n]-x[n-1] rises forever,
+        // making the timbre sound unnaturally bright / octave-shifted.
+        // Implemented as: diff = x[n] - x[n-1], then one-pole LP on diff to roll
+        // off above the shelf frequency (~6 kHz).
+        // LP coeff α = exp(-2π * fshelf / sr) ≈ exp(-2π*6000/44100) ≈ 0.431
+        static constexpr double kDiffShelf = 0.431;
+        double rawDU = nlU - v.prevNlU;
+        double rawDL = nlL - v.prevNlL;
         v.prevNlU = nlU;
         v.prevNlL = nlL;
+        // One-pole LP on the differentiated signal (shelf)
+        v.shelfU = kDiffShelf * v.shelfU + (1.0 - kDiffShelf) * rawDU;
+        v.shelfL = kDiffShelf * v.shelfL + (1.0 - kDiffShelf) * rawDL;
+        double dU = v.shelfU;
+        double dL = v.shelfL;
 
-        // Comb filter (Gabrielli §3.3): add reflected wave with gain = -1
-        // Delay = round(2 * (1 - x/L) * Ls) = combTapU/L (precomputed in initVoice)
+        // Comb filter (Gabrielli §3.3): reflected wave, gain = -1
+        // Delay = round(2 * (1 - x/L) * Ls) samples (precomputed in initVoice)
         float combU = v.string_.read(v.combTapU, 0.0f);
         float combL = v.string_.read(v.combTapL, 0.0f);
         double yU = dU - double(combU);

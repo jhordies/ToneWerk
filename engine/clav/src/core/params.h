@@ -2,7 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Michi71
 // params.h - physical parameters for the Clavinet D6 engine
 //
-// Per-note tables are indexed by (MIDI note - kFirstKey), 60 entries covering F1–E6.
+// Per-note tables are indexed by (MIDI note - kFirstKey), 73 entries covering E1–E7 (MIDI 28–100, C4=60).
 // Default values are ported from the calibrated rhodes-tines prototype
 // (calibration/params/clavinet.json, 23 calibration iterations).
 //
@@ -45,8 +45,10 @@ struct Params {
     double tauBase[6] = { 1.4817, 1.0449, 0.9182, 0.9178, 0.9023, 0.9723 };
 
     // T60 of fundamental: bass (key_pos=0) and treble (key_pos=1)
-    double tauFundBass    = 2.6626;
-    double tauFundTreble  = 1.5639;
+    // Clavinet D6 target: ~1.5s at F2, ~0.25s at E7 (much shorter than Rhodes).
+    // Values back-computed from target / (tauBase[0] * tau_ktrack_at_endpoint).
+    double tauFundBass    = 1.0124;
+    double tauFundTreble  = 0.2438;
     double tauKeyTrack    = 0.3080; // key-position loss scalar
 
     // per-partial damper speed multipliers (pdamp_mult[k])
@@ -63,10 +65,10 @@ struct Params {
 
     // --- inharmonicity B (Gabrielli 2013 Table 1; linearly interpolated) -----------
     // Key positions of the paper's tabulated B values:
-    //   F1(41)=5.57e-5, A1(45)=4.42e-5, D3(62)=5.73e-5, D3(62)=3.82e-5 (wound→unwound),
-    //   F5(89)=1.26e-4, E6(100)=2.17e-4
-    // We store one per key (F1–E6), computed by fillB().
-    double B[60];
+    //   E1(28)=8e-4 (extrap.), F2(41)=5e-4, A2(45)=2e-4, D3(62)=9e-5→1e-4 (wound→unwound),
+    //   F6(89)=9e-5, E7(100)=8e-5
+    // We store one per key (E1–E7), computed by fillB().
+    double B[73];
 
     // --- preset loading -----------------------------------------------------------
     static int presetCount();

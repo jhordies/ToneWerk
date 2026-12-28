@@ -42,7 +42,7 @@ const std::vector<Instrument>& instruments()
         { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
         { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
         // Clavinet D6 physical model (DWG, Gabrielli 2013): index 17; new instruments go at the end
-        { Family::Clav,   "clavinet_model", "Clavinet D6 Model",   0.0f,  -3.4f },
+        { Family::Clav,   "clavinet_model", "Clavinet D6 Model",   3.0f,  -3.4f },
     };
     return all;
 }
