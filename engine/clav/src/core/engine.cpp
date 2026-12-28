@@ -560,12 +560,14 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
 
         // Polynomial excitation pulse (Gabrielli §3.2)
         // Pulse length N = fs * d / v, where d=string_depth, v=tangent_speed
-        // Approximation: N ≈ 0.5 * loop_samples * (1 - 0.4*vel01) (calibrated)
+        // Pulse length: shorter for harder/faster hits (stiffer rubber contact).
+        // N ≈ 0.5 * loop_samples * (1 - 0.4*vel01), calibrated.
         int N_pulse = std::max(4, int(0.5 * loop_samples * (1.0 - 0.4 * vel01)));
         v.exciteTotal   = N_pulse;
         v.exciteSamples = N_pulse;
         v.excitePending = true;
-        v.exciteScale   = float(vel_amp * 0.8 / vel01);  // calibrated injection level
+        // Hann pulse peaks at 1.0; scale to match modal resonator amplitude.
+        v.exciteScale   = float(vel_amp * 2.0);
 
         // Tone-switch biquads (Gabrielli Table 3)
         for (int i = 0; i < 4; ++i) designToneBiquad(i, sr, v.toneBiquad[i]);
@@ -574,9 +576,7 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
         v.toneBypass[2] = !params_.toneTreble;
         v.toneBypass[3] = !params_.toneBrilliant;
 
-        // DWG stage disabled: the modal resonator stage already produces calibrated sound.
-        // The DWG loop needs further work before it can safely replace the modal stage.
-        v.dwgActive = false;
+        v.dwgActive = true;
     }
 }
 
@@ -617,19 +617,20 @@ void Engine::renderVoice(ClavVoice& v, float& outL, float& outR)
         // Ripple filter (Gabrielli eq. 3–4)
         float y = y_main + v.rippleR_coeff * y_ripple;
 
-        // Additive excitation injection (Gabrielli §3.2): add pulse to feedback signal
-        // before loss/dispersion so the energy circulates in the loop.
+        // Additive excitation injection (Gabrielli §3.2): rubber-tangent velocity pulse.
+        // A Hann window over the contact duration: zero at t=0 and t=1, positive peak
+        // at t=0.5. The tangent pushes the string in one direction then releases cleanly.
         if (v.excitePending) {
-            static constexpr double kExcCoeff[7] = {
-                -3.50e-2, 4.50e-2, -1.44e-2, 1.74e-3, -9.54e-5, 2.53e-6, -2.69e-8
-            };
             double t  = 1.0 - double(v.exciteSamples) / double(v.exciteTotal);
-            double pt = 0.0;
-            double tp = 1.0;
-            for (int k = 0; k < 7; ++k) { pt += kExcCoeff[k] * tp; tp *= t; }
+            double pt = 0.5 * (1.0 - std::cos(2.0 * kPi * t));  // Hann, 0→1→0
             y += float(pt * double(v.exciteScale));
             v.exciteSamples--;
             if (v.exciteSamples <= 0) v.excitePending = false;
+        }
+
+        // Key-off damper: drain the DWG loop quickly (string clamped against pickguard bar).
+        if (v.releasing) {
+            y *= float(1.0 - v.damp_rate * 8.0);
         }
 
         // One-pole loss filter
