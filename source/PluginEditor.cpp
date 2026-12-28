@@ -227,6 +227,7 @@ String familyGroup (Family f)
     if (f == Family::Tines)  return "TINE PIANOS";
     if (f == Family::Reeds)  return "REED PIANOS";
     if (f == Family::Hybrid) return "HYBRID VOICES";
+    if (f == Family::Clav)   return "CLAVINET D6";
     return "MODAL PIANOS";
 }
 
@@ -248,7 +249,7 @@ public:
     {
         const auto& all = tw::instruments();
         int groups = 0;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::Clav })
             groups += std::any_of (all.begin(), all.end(), [family] (const auto& i) { return i.family == family; }) ? 1 : 0;
         const float top = 54.0f, bottom = float (getHeight()) - 52.0f;
         const float natural = float (groups) * (20.0f + 16.0f) + float (all.size()) * 32.0f - 16.0f;
@@ -257,7 +258,7 @@ public:
         headers_.clear();
         rows_.clear();
         float y = top;
-        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal })
+        for (auto family : { Family::Tines, Family::Reeds, Family::Hybrid, Family::Modal, Family::Clav })
         {
             bool first = true;
             for (int i = 0; i < int (all.size()); ++i)

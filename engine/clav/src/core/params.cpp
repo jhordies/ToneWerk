@@ -73,14 +73,6 @@ struct PresetDef {
 static constexpr PresetDef kPresets[] = {
     // id                   name              pmix  tone  drv   hn    dn    rel   spread
     { "clavinet_model",     "Classic",        0.50f, 0.30f, 0.10f, 0.40f, 0.10f, 0.08f, 0.35f },
-    { "funky",              "Funky",          0.15f, 0.70f, 0.35f, 0.55f, 0.15f, 0.06f, 0.40f },
-    { "stevie_wonder",      "Stevie Wonder",  0.50f, 0.55f, 0.45f, 0.60f, 0.12f, 0.07f, 0.30f },
-    { "muted",              "Muted",          0.50f, 0.00f, 0.05f, 0.20f, 0.20f, 0.10f, 0.25f },
-    { "treble",             "Treble",         0.10f, 0.90f, 0.20f, 0.60f, 0.08f, 0.06f, 0.45f },
-    { "wah_lead",           "Wah Lead",       0.20f, 0.80f, 0.50f, 0.65f, 0.10f, 0.05f, 0.50f },
-    { "warm",               "Warm",           0.80f, -0.20f, 0.08f, 0.30f, 0.12f, 0.09f, 0.30f },
-    { "soft_jazz",          "Soft Jazz",      0.60f, 0.10f, 0.05f, 0.25f, 0.08f, 0.12f, 0.20f },
-    { "clavinet_clean",     "Clavinet Clean", 0.50f, 0.20f, 0.00f, 0.35f, 0.05f, 0.08f, 0.35f },
 };
 
 static constexpr int kNumPresets = int(sizeof kPresets / sizeof kPresets[0]);

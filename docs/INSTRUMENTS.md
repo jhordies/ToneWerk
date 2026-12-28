@@ -24,14 +24,6 @@ instrument choice is saved in projects and presets; new instruments go at the en
 | 15 | Gentle Touch Grand | `gentle-touch` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
 | 16 | Quick Dampers | `quick-dampers` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
 | 17 | Clavinet D6 Model | `clavinet_model` | clav | physical model (DWG) | F1–E6 | host rate |
-| 18 | Clavinet D6 Funky | `funky` | clav | physical model (DWG) | F1–E6 | host rate |
-| 19 | Clavinet D6 Stevie | `stevie_wonder` | clav | physical model (DWG) | F1–E6 | host rate |
-| 20 | Clavinet D6 Muted | `muted` | clav | physical model (DWG) | F1–E6 | host rate |
-| 21 | Clavinet D6 Treble | `treble` | clav | physical model (DWG) | F1–E6 | host rate |
-| 22 | Clavinet D6 Wah | `wah_lead` | clav | physical model (DWG) | F1–E6 | host rate |
-| 23 | Clavinet D6 Warm | `warm` | clav | physical model (DWG) | F1–E6 | host rate |
-| 24 | Clavinet D6 Soft | `soft_jazz` | clav | physical model (DWG) | F1–E6 | host rate |
-| 25 | Clavinet D6 Clean | `clavinet_clean` | clav | physical model (DWG) | F1–E6 | host rate |
 
 - **Physical models** (the Rhodes and reed engines): every key is a physical system of hammer (or the Pianet's pad), tine or reed and
   pickup; no samples. The presets are calibrated key by key against recordings at 44.1 kHz. The Pianet has no sustain pedal (the

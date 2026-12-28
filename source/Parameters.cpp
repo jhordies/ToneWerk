@@ -41,16 +41,8 @@ const std::vector<Instrument>& instruments()
         { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
         { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
         { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
-        // Clavinet D6 physical model (DWG, Gabrielli 2013): index 17 onward; new instruments go at the end
+        // Clavinet D6 physical model (DWG, Gabrielli 2013): index 17; new instruments go at the end
         { Family::Clav,   "clavinet_model", "Clavinet D6 Model",   0.0f,  -3.4f },
-        { Family::Clav,   "funky",          "Clavinet D6 Funky",   0.0f,  -3.4f },
-        { Family::Clav,   "stevie_wonder",  "Clavinet D6 Stevie",  0.0f,  -3.4f },
-        { Family::Clav,   "muted",          "Clavinet D6 Muted",   0.0f,  -3.4f },
-        { Family::Clav,   "treble",         "Clavinet D6 Treble",  0.0f,  -3.4f },
-        { Family::Clav,   "wah_lead",       "Clavinet D6 Wah",     0.0f,  -3.4f },
-        { Family::Clav,   "warm",           "Clavinet D6 Warm",    0.0f,  -3.4f },
-        { Family::Clav,   "soft_jazz",      "Clavinet D6 Soft",    0.0f,  -3.4f },
-        { Family::Clav,   "clavinet_clean", "Clavinet D6 Clean",   0.0f,  -3.4f },
     };
     return all;
 }
