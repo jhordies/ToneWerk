@@ -23,6 +23,15 @@ instrument choice is saved in projects and presets; new instruments go at the en
 | 14 | Bright Hammers | `bright-hammers` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
 | 15 | Gentle Touch Grand | `gentle-touch` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
 | 16 | Quick Dampers | `quick-dampers` | modal | physical model (stereo) | A0–C8 | host rate (capped 48 kHz) |
+| 17 | Clavinet D6 Model | `clavinet_model` | clav | physical model (DWG) | F1–E6 | host rate |
+| 18 | Clavinet D6 Funky | `funky` | clav | physical model (DWG) | F1–E6 | host rate |
+| 19 | Clavinet D6 Stevie | `stevie_wonder` | clav | physical model (DWG) | F1–E6 | host rate |
+| 20 | Clavinet D6 Muted | `muted` | clav | physical model (DWG) | F1–E6 | host rate |
+| 21 | Clavinet D6 Treble | `treble` | clav | physical model (DWG) | F1–E6 | host rate |
+| 22 | Clavinet D6 Wah | `wah_lead` | clav | physical model (DWG) | F1–E6 | host rate |
+| 23 | Clavinet D6 Warm | `warm` | clav | physical model (DWG) | F1–E6 | host rate |
+| 24 | Clavinet D6 Soft | `soft_jazz` | clav | physical model (DWG) | F1–E6 | host rate |
+| 25 | Clavinet D6 Clean | `clavinet_clean` | clav | physical model (DWG) | F1–E6 | host rate |
 
 - **Physical models** (the Rhodes and reed engines): every key is a physical system of hammer (or the Pianet's pad), tine or reed and
   pickup; no samples. The presets are calibrated key by key against recordings at 44.1 kHz. The Pianet has no sustain pedal (the
@@ -33,25 +42,38 @@ instrument choice is saved in projects and presets; new instruments go at the en
 - **Modal piano** (the OpenPiano engine): full physical string model — stiff-string wave equation, Hunt-Crossley hammer,
   soundboard radiation, stereo bridge output. No samples. Runs at the host rate (capped at 48 kHz). CPU cost scales with
   the quality profile; Economy runs on a Pi 4 at moderate polyphony, High matches a desktop.
+- **Clavinet D6 model** (the clav engine): digital waveguide synthesis (Gabrielli et al. 2013, EURASIP J. Adv. Signal
+  Process. 2013:103, CC BY). One DWG loop per voice: delay line tuned to the fundamental, one-pole loss filter,
+  four-section allpass inharmonicity, ripple comb. Rubber-tip thwack modelled as bandpass noise. The four D6 tone
+  switches (Soft, Medium, Treble, Brilliant) are biquad filters that can be engaged independently. Runs at the host rate;
+  no samples.
 
 ## Voicing
 
 The controls act on top of the calibrated preset; all at 0 is the preset as calibrated. The panel shows the controls of the
 instrument's engine.
 
-| Control | Parameter | Rhodes | Wurlitzer, Pianet | Hybrid voices |
-|---|---|---|---|---|
-| Hardness | `voicing_hardness` | hammer tip, +100 % = half the contact time | felt, or the pad's tear time | timbre of 32 velocity steps harder per +100 % |
-| Mass | `voicing_hammer_mass` | hammer weight | hammer weight, or the pad's adhesion | – |
-| Strike Point | `voicing_strike_point` | contact point on the tine | contact point on the reed | – |
-| Tine/Reed Gauge | `voicing_gauge` | tine diameter (re-tuned) | reed thickness (re-tuned) | – |
-| Pickup Gap | `voicing_pickup_gap` | field width, wider = softer | slot or field width | – |
-| Pickup Offset | `voicing_pickup_offset` | offset x₀/w added to the preset | the same | – |
-| Tonebar | `voicing_tonebar_detune` | tonebar tuning [cent] | – | – |
-| Damper | `voicing_damper_release` | decay time with the damper on | the same | – |
-| Decay | `voicing_decay` | – | – | T60 of every mode × 2^(decay/100) |
-| Unison | `voicing_unison` | – | – | spread of the modes of one partial |
-| Stretch | `voicing_stretch` | – | – | stretch about C4 [cent/octave] |
+| Control | Parameter | Rhodes | Wurlitzer, Pianet | Hybrid voices | Clavinet D6 model |
+|---|---|---|---|---|---|
+| Hardness | `voicing_hardness` | hammer tip, +100 % = half the contact time | felt, or the pad's tear time | timbre of 32 velocity steps harder per +100 % | – |
+| Mass | `voicing_hammer_mass` | hammer weight | hammer weight, or the pad's adhesion | – | – |
+| Strike Point | `voicing_strike_point` | contact point on the tine | contact point on the reed | – | – |
+| Tine/Reed Gauge | `voicing_gauge` | tine diameter (re-tuned) | reed thickness (re-tuned) | – | – |
+| Pickup Gap | `voicing_pickup_gap` | field width, wider = softer | slot or field width | – | – |
+| Pickup Offset | `voicing_pickup_offset` | offset x₀/w added to the preset | the same | – | – |
+| Tonebar | `voicing_tonebar_detune` | tonebar tuning [cent] | – | – | – |
+| Damper | `voicing_damper_release` | decay time with the damper on | the same | – | key-off mute time |
+| Decay | `voicing_decay` | – | – | T60 of every mode × 2^(decay/100) | – |
+| Unison | `voicing_unison` | – | – | spread of the modes of one partial | – |
+| Stretch | `voicing_stretch` | – | – | stretch about C4 [cent/octave] | – |
+| Pickup Mix | `voicing_clav_pickup_mix` | – | – | – | blend upper (neck) ↔ lower (bridge) pickup |
+| Tone | `voicing_clav_tone` | – | – | – | partial tilt: positive brightens upper harmonics |
+| Drive | `voicing_clav_drive` | – | – | – | tanh soft saturation |
+| Soft | `voicing_clav_tone_soft` | – | – | – | engage D6 Soft tone switch (RC low-pass ~53 Hz) |
+| Medium | `voicing_clav_tone_medium` | – | – | – | engage D6 Medium tone switch (RLC bandpass) |
+| Treble | `voicing_clav_tone_treble` | – | – | – | engage D6 Treble tone switch (RC high-pass ~3.4 kHz) |
+| Brilliant | `voicing_clav_tone_brilliant` | – | – | – | engage D6 Brilliant tone switch (RC high-pass ~15.9 kHz) |
+| Spread | `voicing_clav_stereo_spread` | – | – | – | stereo width between upper and lower pickup |
 
 ## Licences
 

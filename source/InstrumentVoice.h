@@ -39,12 +39,15 @@ struct VoiceConfig
     double customFarEnd       = 1.0;
 
     // the voicing controls in a fixed order (comparison, signature)
-    std::array<float, 17> voicingValues() const
+    std::array<float, 25> voicingValues() const
     {
         const auto& v = voicing;
         return { v.hardness, v.hammerMass, v.strikePoint, v.gauge, v.pickupGap, v.pickupOffset, v.tonebarDetune, v.damperRelease,
             v.decay, v.unison, v.stretch,
-            v.modalHammer, v.modalDynamics, v.modalDamper, v.modalAge, v.modalRoom, v.modalAction };
+            v.modalHammer, v.modalDynamics, v.modalDamper, v.modalAge, v.modalRoom, v.modalAction,
+            v.clavPickupMix, v.clavTone, v.clavDrive,
+            v.clavToneSoft, v.clavToneMedium, v.clavToneTreble, v.clavToneBrilliant,
+            v.clavStereoSpread };
     }
 
     bool operator== (const VoiceConfig& o) const

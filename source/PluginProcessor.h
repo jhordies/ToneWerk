@@ -131,6 +131,10 @@ private:
                        *pickupOffset_ = nullptr, *tonebarDetune_ = nullptr, *damperRelease_ = nullptr;
     std::atomic<float>* modalHammer_ = nullptr, *modalDynamics_ = nullptr, *modalDamper_ = nullptr,
                        *modalAge_ = nullptr, *modalRoom_ = nullptr, *modalAction_ = nullptr;
+    std::atomic<float>* clavPickupMix_ = nullptr, *clavTone_ = nullptr, *clavDrive_ = nullptr,
+                       *clavToneSoft_ = nullptr, *clavToneMedium_ = nullptr,
+                       *clavToneTreble_ = nullptr, *clavToneBrilliant_ = nullptr,
+                       *clavStereoSpread_ = nullptr;
     std::atomic<float>* humanizeAmount_ = nullptr;
     std::atomic<float>* polyphony_ = nullptr;
     std::atomic<float>* quality_ = nullptr;

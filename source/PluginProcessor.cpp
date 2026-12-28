@@ -41,6 +41,14 @@ PluginProcessor::PluginProcessor()
     modalAge_      = raw (ids::modalAge);
     modalRoom_     = raw (ids::modalRoom);
     modalAction_   = raw (ids::modalAction);
+    clavPickupMix_     = raw (ids::clavPickupMix);
+    clavTone_          = raw (ids::clavTone);
+    clavDrive_         = raw (ids::clavDrive);
+    clavToneSoft_      = raw (ids::clavToneSoft);
+    clavToneMedium_    = raw (ids::clavToneMedium);
+    clavToneTreble_    = raw (ids::clavToneTreble);
+    clavToneBrilliant_ = raw (ids::clavToneBrilliant);
+    clavStereoSpread_  = raw (ids::clavStereoSpread);
     humanizeAmount_ = raw (ids::humanize);
     polyphony_ = raw (ids::polyphony);
     quality_ = raw (ids::quality);
@@ -118,6 +126,14 @@ tw::VoiceConfig PluginProcessor::wantedConfig() const
     v.modalAge      = modalAge_->load();
     v.modalRoom     = modalRoom_->load();
     v.modalAction   = modalAction_->load();
+    v.clavPickupMix     = clavPickupMix_->load();
+    v.clavTone          = clavTone_->load();
+    v.clavDrive         = clavDrive_->load();
+    v.clavToneSoft      = clavToneSoft_->load();
+    v.clavToneMedium    = clavToneMedium_->load();
+    v.clavToneTreble    = clavToneTreble_->load();
+    v.clavToneBrilliant = clavToneBrilliant_->load();
+    v.clavStereoSpread  = clavStereoSpread_->load();
     return c;
 }
 

@@ -41,6 +41,16 @@ const std::vector<Instrument>& instruments()
         { Family::Modal,  "bright-hammers", "Bright Hammers",      4.3f,  -7.2f },
         { Family::Modal,  "gentle-touch",   "Gentle Touch Grand",  4.3f,  -7.2f },
         { Family::Modal,  "quick-dampers",  "Quick Dampers",       4.3f,  -4.2f },
+        // Clavinet D6 physical model (DWG, Gabrielli 2013): index 17 onward; new instruments go at the end
+        { Family::Clav,   "clavinet_model", "Clavinet D6 Model",   0.0f,  -3.4f },
+        { Family::Clav,   "funky",          "Clavinet D6 Funky",   0.0f,  -3.4f },
+        { Family::Clav,   "stevie_wonder",  "Clavinet D6 Stevie",  0.0f,  -3.4f },
+        { Family::Clav,   "muted",          "Clavinet D6 Muted",   0.0f,  -3.4f },
+        { Family::Clav,   "treble",         "Clavinet D6 Treble",  0.0f,  -3.4f },
+        { Family::Clav,   "wah_lead",       "Clavinet D6 Wah",     0.0f,  -3.4f },
+        { Family::Clav,   "warm",           "Clavinet D6 Warm",    0.0f,  -3.4f },
+        { Family::Clav,   "soft_jazz",      "Clavinet D6 Soft",    0.0f,  -3.4f },
+        { Family::Clav,   "clavinet_clean", "Clavinet D6 Clean",   0.0f,  -3.4f },
     };
     return all;
 }
@@ -110,8 +120,11 @@ const juce::StringArray& voicingIds (Family family)
         ids::pickupOffset, ids::damperRelease };
     static const juce::StringArray hybrid { ids::hardness, ids::decay, ids::unison, ids::stretch };
     static const juce::StringArray modal  { ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom, ids::modalAction };
+    static const juce::StringArray clav   { ids::clavPickupMix, ids::clavTone, ids::clavDrive, ids::damperRelease,
+                                            ids::clavToneSoft, ids::clavToneMedium, ids::clavToneTreble, ids::clavToneBrilliant,
+                                            ids::clavStereoSpread };
     return family == Family::Tines ? tines : family == Family::Reeds ? reeds
-         : family == Family::Modal  ? modal : hybrid;
+         : family == Family::Modal  ? modal : family == Family::Clav ? clav : hybrid;
 }
 
 const juce::StringArray& allVoicingIds()
@@ -119,7 +132,10 @@ const juce::StringArray& allVoicingIds()
     static const juce::StringArray all { ids::hardness, ids::decay, ids::unison, ids::stretch, ids::hammerMass, ids::strikePoint,
         ids::gauge, ids::pickupGap, ids::pickupOffset, ids::tonebarDetune, ids::damperRelease,
         ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom,
-        ids::modalAction  };
+        ids::modalAction,
+        ids::clavPickupMix, ids::clavTone, ids::clavDrive,
+        ids::clavToneSoft, ids::clavToneMedium, ids::clavToneTreble, ids::clavToneBrilliant,
+        ids::clavStereoSpread };
     return all;
 }
 
@@ -142,6 +158,14 @@ juce::String voicingLabel (const juce::String& id, Family family)
     if (id == ids::modalAge)      return "Age";
     if (id == ids::modalRoom)     return "Room";
     if (id == ids::modalAction)   return "Action";
+    if (id == ids::clavPickupMix)     return "Pickup Mix";
+    if (id == ids::clavTone)          return "Tone";
+    if (id == ids::clavDrive)         return "Drive";
+    if (id == ids::clavToneSoft)      return "Soft";
+    if (id == ids::clavToneMedium)    return "Medium";
+    if (id == ids::clavToneTreble)    return "Treble";
+    if (id == ids::clavToneBrilliant) return "Brilliant";
+    if (id == ids::clavStereoSpread)  return "Spread";
     return id;
 }
 
@@ -186,6 +210,14 @@ juce::String parameterHelp (const juce::String& id, Family family)
         { ids::modalAge,      "Piano wear: 0 is a new instrument, 100 is old with drift, inharmonicity and mechanical noise." },
         { ids::modalRoom,     "Early reflections of the room around the piano (0 = dry, 100 = full room). Added on top of the preset." },
         { ids::modalAction,   "Offset from the preset's key, hammer and damper mechanical noises: 0 = preset default, −100 = silent, +100 = exaggerated. Physically modelled resonances, not noise." },
+        { ids::clavPickupMix,     "Blend between the two electromagnetic pickups: 0 = upper (neck) pickup only, 1 = lower (bridge) pickup only." },
+        { ids::clavTone,          "Tonal tilt: positive brightens upper partials, negative warms them." },
+        { ids::clavDrive,         "Preamp saturation: 0 is clean, higher values add the characteristic keyboard grit." },
+        { ids::clavToneSoft,      "Soft tone filter (R=30 kΩ, C=0.1 μF): adds a low-frequency roll-off." },
+        { ids::clavToneMedium,    "Medium tone filter (R=10 kΩ, C=15 nF, L=2 H): a mid-range bandpass character." },
+        { ids::clavToneTreble,    "Treble tone filter (C=4.7 nF): high-pass, brightens the attack." },
+        { ids::clavToneBrilliant, "Brilliant tone filter (C=1 nF): very bright high-pass, the most forward sound." },
+        { ids::clavStereoSpread,  "Stereo width: upper and lower pickups panned apart. 0 is mono, 1 is full spread." },
         { ids::decay, "Decay time of every mode: +100 % doubles it." },
         { ids::unison, "Spread of the strings of one note: more beating and shimmer." },
         { ids::stretch, "Stretch tuning about C4, in cents per octave." },
@@ -349,6 +381,15 @@ Layout createParameterLayout()
     model->addChild (number (ids::modalAge,      "Age",      {    0.0f, 100.0f,  1.0f },   0.0f, "", 0));
     model->addChild (number (ids::modalRoom,     "Room",     {    0.0f, 100.0f,  1.0f },   0.0f, "", 0));
     model->addChild (number (ids::modalAction,   "Action",   { -100.0f, 100.0f,  1.0f },   0.0f, "%", 0));
+    // Clavinet D6 physical model voicing — a change rebuilds the instrument; must stay at the end
+    model->addChild (number (ids::clavPickupMix,    "Pickup Mix",   { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2));
+    model->addChild (number (ids::clavTone,         "Tone",         { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2));
+    model->addChild (number (ids::clavDrive,        "Drive",        { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2));
+    model->addChild (toggle (ids::clavToneSoft,      "Soft",      false));
+    model->addChild (toggle (ids::clavToneMedium,    "Medium",    false));
+    model->addChild (toggle (ids::clavToneTreble,    "Treble",    false));
+    model->addChild (toggle (ids::clavToneBrilliant, "Brilliant", false));
+    model->addChild (number (ids::clavStereoSpread, "Stereo Spread", { -1.0f, 1.0f, 0.01f }, 0.0f, "", 2));
     layout.add (std::move (model));
 
     // the polyphony limit and quality (engine settings: a change rebuilds the instrument); last, after the voicing
@@ -394,7 +435,11 @@ const juce::StringArray& allParameterIds()
         ids::quality,
         ids::customBoardFTop, ids::customStringFMax, ids::customHorizontal,
         ids::customLongitudinal, ids::customDuplex, ids::customOversampling, ids::customFarEnd,
-        ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom, ids::modalAction
+        ids::modalHammer, ids::modalDynamics, ids::modalDamper, ids::modalAge, ids::modalRoom, ids::modalAction,
+        // new parameters added by the Clavinet D6 model — must stay at the end (saved in projects and presets)
+        ids::clavPickupMix, ids::clavTone, ids::clavDrive,
+        ids::clavToneSoft, ids::clavToneMedium, ids::clavToneTreble, ids::clavToneBrilliant,
+        ids::clavStereoSpread
     };
     return all;
 }

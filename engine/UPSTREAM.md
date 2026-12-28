@@ -1,8 +1,9 @@
 # The sound engines
 
-ToneWerk plays the instruments of four sound engines and keeps an MK8 effect chain. The Rhodes, reed, hybrid and MK8 engines
+ToneWerk plays the instruments of five sound engines and keeps an MK8 effect chain. The Rhodes, reed, hybrid and MK8 engines
 are copies of separate, non-public code bases; ToneWerk changes none of their sources and only builds them (`engine/CMakeLists.txt`).
 The modal piano engine is [OpenPiano](https://github.com/jackhenrymillar-collab/OpenPianofull) (AGPLv3), kept in `engine/modal/`.
+The clav engine (`engine/clav/`) is ToneWerk's own DWG implementation.
 
 | Folder | Contents | Version | Instruments |
 |---|---|---|---|
@@ -11,6 +12,7 @@ The modal piano engine is [OpenPiano](https://github.com/jackhenrymillar-collab/
 | `hybrid/src/core` | the hybrid engine (without its C API and the generated `hybrid_*_bank.cpp`) | `58eecefba590aabd62899a586a11f2f5906d8738` (2026-11-22: the Upright's three-key groups ring more alike, its bank is rebuilt for that; before that C♯7 to E7 of the Splendid Grand no longer ring shorter than their neighbours, its bank is rebuilt for that; before that B♭5, E6, A6 and D♯7 of the Splendid Grand no longer ring shorter than their neighbours, its bank is rebuilt for that; before that the Splendid Grand is rebuilt from a mono mix that keeps the energy of recordings whose two channels are in opposite phase, so G4, G5, D6, G6 and others no longer sound thin beside their neighbours; before that D3, D♯3 and E3 of the Upright no longer strike harder than their neighbours, its bank is rebuilt for that; before that a key counts as sounding from its strike, not only once its modes have taken over from the sampled attack; the other banks are those of 2026-11-09) | Hohner Clavinet D6, Splendid Grand, Salamander Grand, Upright Piano KW: hybrid voices |
 | `hybrid/banks` | the bank images of the hybrid engine | the images of that state (CRC-32 in the `hybrid_*_bank.h` headers: f08526e0, 2ef67e42, 794c1fb4, 0ec9521e) | the banks of the hybrid voices |
 | `modal/` | OpenPiano modal piano engine (public, AGPLv3) — `engine/modal/src/` and `engine/modal/include/` | [OpenPianofull](https://github.com/jackhenrymillar-collab/OpenPianofull) fork, commit `23ee2ca` (2026-12) | Concert Grand, Soft Felt Grand, Bright Hammers, Gentle Touch Grand, Quick Dampers: full physical string model |
+| `clav/src/core` | Clavinet D6 DWG engine — ToneWerk's own implementation | initial (2026-12); based on Gabrielli et al. 2013, EURASIP J. Adv. Signal Process. 2013:103 (CC BY) | Clavinet D6 Model and 8 voicing presets: DWG physical model |
 | `fx/src/core` | the MK8 preamp and effect chain: `mk8_fx.*`, `config.h`, `dsp.h` | `310b359c560ad5ef111e2add11675fa33c672dba` (2026-11-24: the mid peak as measured on the plugin, 1.29 x the setting at Q 2.85, and an input level with which ToneWerk tells the chain how far each instrument plays from the engine it is fitted to; before that `76be242e26a2a351988a5528013b5f5b01b3116e` of the same day: the compressor's threshold and the drive's gains follow the level of the engine above the Rhodes V8 Pro, 25.9 dB instead of 19.7 dB, so they engage 6 dB later; and the Envelope moves the centre of the mid peak up in octaves with the playing level, as measured on the plugin, instead of switching in a touch-wah, which needs Mid gain; before that `0201eccd890a6c8d6fc25689f123810c774fe0ca` of 2026-10-25) | the effect chain, the soft clip |
 
 ## How they are built
@@ -29,9 +31,14 @@ The modal piano engine is [OpenPiano](https://github.com/jackhenrymillar-collab/
   ToneWerk's adapter. The modal engine uses its own `openpiano` namespace (no renaming needed) and is built as a separate
   static library. It renders stereo and runs at the host rate (capped at 48 kHz); it bypasses the plugin's resampler.
   `ModalPiano.cpp` is compiled with `-O3 -ffast-math` matching OpenPiano's own build flags; `SharedCode` does not use them.
+- **The clav engine.** `engine/clav/src/core/` is ToneWerk's own DWG Clavinet implementation. It follows the same
+  pattern as the private engines: compiled as a static library with `-Dpmp=pmp_clav`, adapted through
+  `adapters/clav_engine.cpp`, and exposed via `adapters/sound_engine.h`. No samples; runs at the host rate.
+  To update it, edit `engine/clav/src/core/` directly (it has no upstream to track) and record a summary here.
 - **Rates.** The Rhodes and reed engines run at 44.1 kHz, the rate their presets are calibrated and auto-voiced at; the
   plugin's resampler converts to the host rate. The hybrid engine runs at the host rate and resamples its banks itself.
-  The modal engine runs at the host rate (capped at 48 kHz) and renders stereo directly.
+  The modal engine runs at the host rate (capped at 48 kHz) and renders stereo directly. The clav engine runs at the
+  host rate; its DWG loop is tuned to the host rate at voice init time.
 - **No fast math** in `SharedCode`, `SYSTEM` headers, `-Wno-psabi`, `/bigobj` and `_CRT_SECURE_NO_WARNINGS` on Windows;
   `TONEWERK_FLOAT` builds every engine with `PMP_FLOAT`.
 

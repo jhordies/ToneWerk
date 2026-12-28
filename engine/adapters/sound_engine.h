@@ -18,7 +18,8 @@ enum class Family
     Tines,    // the Rhodes engine: physical models of the Rhodes
     Reeds,    // the reed engine: physical models of the reed pianos
     Hybrid,   // the hybrid engine: a sampled attack that crossfades into computed modes
-    Modal     // the OpenPiano modal synthesis engine: full physical piano model
+    Modal,    // the OpenPiano modal synthesis engine: full physical piano model
+    Clav      // the Clavinet D6 physical model engine (DWG, Gabrielli 2013)
 };
 
 // The voicing controls on top of the calibrated preset; all 0 is the preset as calibrated. The physical models take the
@@ -43,6 +44,15 @@ struct Voicing
     float modalAge      = 0; // [0–100] shown as 0–100, divided by 100 in adapter: 0 = new piano, 1 = worn
     float modalRoom     = 0; // [0–100] shown as 0–100, divided by 100 in adapter: 0 = dry
     float modalAction   = 0; // [%] offset: 0 = preset default; adapter maps to actionNoise = clamp(1 + offset/100, 0, 2)
+    // Clavinet D6 physical model voicing (offsets from the preset; 0 = preset as calibrated)
+    float clavPickupMix     = 0.0f;  // [-1..+1] offset: preset + clavPickupMix
+    float clavTone          = 0.0f;  // [-1..+1] offset: preset + clavTone
+    float clavDrive         = 0.0f;  // [-1..+1] offset: preset + clavDrive
+    float clavToneSoft      = 0.0f;  // >0.5 = on
+    float clavToneMedium    = 0.0f;
+    float clavToneTreble    = 0.0f;
+    float clavToneBrilliant = 0.0f;
+    float clavStereoSpread  = 0.0f;  // [-1..+1] offset: preset + clavStereoSpread
 };
 
 struct Setup

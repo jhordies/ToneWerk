@@ -131,8 +131,17 @@ if(NOT MSVC)
     COMPILE_OPTIONS "-O3;-ffast-math;-fno-finite-math-only")
 endif()
 
+# --- the Clavinet D6 physical model engine (DWG, Gabrielli 2013) -----------------------------------------------------------
+add_library(clav STATIC
+  clav/src/core/params.cpp
+  clav/src/core/engine.cpp
+  adapters/clav_engine.cpp)
+target_include_directories(clav PRIVATE clav/src PUBLIC adapters)
+target_compile_definitions(clav PRIVATE pmp=pmp_clav)
+tonewerk_engine_options(clav)
+
 # --- the interface the plugin uses -------------------------------------------------------------------------------------------
 add_library(soundengines STATIC adapters/sound_engine.cpp)
 target_include_directories(soundengines PUBLIC adapters)
-target_link_libraries(soundengines PUBLIC tines reeds hybrid modal)
+target_link_libraries(soundengines PUBLIC tines reeds hybrid modal clav)
 tonewerk_engine_options(soundengines)

@@ -733,7 +733,7 @@ public:
         using namespace tw::colours;
         drawText (g, "TONEWERK", 24.0f, 20.0f, 24.0f, text, true);
         drawText (g, utf8 ("v") + VERSION, 25.0f, 56.0f, 11.0f, dim);
-        paragraph (g, "Rhodes, reed pianos and hybrid voices from three sound engines, with an MK8 effect chain. "
+        paragraph (g, "Rhodes, reed pianos, hybrid voices and a Clavinet D6 DWG model from four sound engines, with an MK8 effect chain. "
                        "Modal piano engine based on OpenPiano by Michele Perrone and contributors (AGPLv3).", 84.0f, 46.0f);
         heading (g, "LICENCE", 140.0f);
         paragraph (g, utf8 ("GPL-3.0-or-later. Built with JUCE (AGPLv3). \xc2\xa9 2026 Michi71."), 158.0f, 20.0f);
@@ -961,6 +961,7 @@ String familyName (Family f)
     if (f == Family::Tines)  return "TINE PIANO";
     if (f == Family::Reeds)  return "REED PIANO";
     if (f == Family::Hybrid) return "HYBRID VOICE";
+    if (f == Family::Clav)   return "CLAVINET";
     return "MODAL PIANO";
 }
 String familyLine (Family f)
@@ -968,9 +969,15 @@ String familyLine (Family f)
     if (f == Family::Tines)  return "Hammer, tine & tonebar. Every note, a physical system.";
     if (f == Family::Reeds)  return "Hammer and reed. Every note, a physical system.";
     if (f == Family::Modal)  return "Modal synthesis: 230 strings, bridge coupling, sympathetic resonance.";
+    if (f == Family::Clav)   return "Digital waveguide synthesis. Tangent, string & pickup. Every note, a physical system.";
     return "A sampled attack that crossfades into computed modes.";
 }
-String familyKind (Family f) { return f == Family::Hybrid ? "SAMPLED + MODES" : "PHYSICAL MODEL"; }
+String familyKind (Family f)
+{
+    if (f == Family::Hybrid) return "SAMPLED + MODES";
+    if (f == Family::Clav)   return "DWG MODEL";
+    return "PHYSICAL MODEL";
+}
 
 // the groups of a family's voicing controls, in the order of tw::voicingIds: a title and the number of controls it spans
 std::vector<std::pair<String, int>> voicingGroups (Family f)
@@ -981,6 +988,8 @@ std::vector<std::pair<String, int>> voicingGroups (Family f)
         return { { "HAMMER", 2 }, { "REED", 2 }, { "PICKUP", 2 }, { "DAMPER", 1 } };
     if (f == Family::Modal)
         return {};
+    if (f == Family::Clav)
+        return { { "PICKUP", 3 }, { "TONE SWITCHES", 4 }, { "DAMPER", 1 }, { "OUTPUT", 1 } };
     return { { "ATTACK", 1 }, { "DECAY", 1 }, { "TUNING", 2 } };
 }
 

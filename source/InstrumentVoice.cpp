@@ -99,6 +99,9 @@ void InstrumentVoice::prepare (double hostRate, int maxFrames, int latencyFrames
         case engines::Family::Modal:
             status_ = "Physical model" + dot + "modal piano" + dot + rate;
             break;
+        case engines::Family::Clav:
+            status_ = "Physical model" + dot + "Clavinet D6" + dot + rate;
+            break;
     }
 }
 

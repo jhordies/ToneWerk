@@ -88,9 +88,18 @@ namespace ids
     inline constexpr const char* modalAge      = "voicing_modal_age";       // [0–1] piano wear (0 = new, 1 = old)
     inline constexpr const char* modalRoom     = "voicing_modal_room";      // [0–1] early reflections (0 = dry)
     inline constexpr const char* modalAction   = "voicing_modal_action";    // [0–2] key/hammer/damper mechanical noise
+    // voicing controls for the Clavinet D6 physical model; a change rebuilds the instrument
+    inline constexpr const char* clavPickupMix    = "voicing_clav_pickup_mix";   // 0=upper only, 1=lower only
+    inline constexpr const char* clavTone         = "voicing_clav_tone";         // -1..+1 tilt
+    inline constexpr const char* clavDrive        = "voicing_clav_drive";        // 0..1 tanh saturation
+    inline constexpr const char* clavToneSoft     = "voicing_clav_tone_soft";    // on/off
+    inline constexpr const char* clavToneMedium   = "voicing_clav_tone_medium";  // on/off
+    inline constexpr const char* clavToneTreble   = "voicing_clav_tone_treble";  // on/off
+    inline constexpr const char* clavToneBrilliant= "voicing_clav_tone_brilliant"; // on/off
+    inline constexpr const char* clavStereoSpread = "voicing_clav_stereo_spread"; // 0..1
 } // namespace ids
 
-// The instruments: presets of the three sound engines. The index is the value of the instrument parameter (saved in projects
+// The instruments: presets of the four sound engines. The index is the value of the instrument parameter (saved in projects
 // and presets), so new instruments go at the end.
 struct Instrument
 {

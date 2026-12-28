@@ -21,4 +21,8 @@ std::string hybridPresetId (int index);
 
 
 std::unique_ptr<SoundEngine> createModalEngine (const Setup& setup, std::string* error);
+
+std::unique_ptr<SoundEngine> createClavEngine (const Setup& setup, std::string* error);
+int clavPresetCount();
+std::string clavPresetId (int index);
 } // namespace tw::engines
