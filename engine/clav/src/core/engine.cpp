@@ -478,7 +478,7 @@ void Engine::initVoice(ClavVoice& v, int note, float velocity)
     double tone = double(params_.tone);
     static constexpr double kToneW[kNumPartials] = { 0.0, 0.3, 0.6, 0.9, 1.1, 1.3 };
 
-    double vel_amp = 0.015 * std::pow(vel01, 0.5);
+    double vel_amp = 0.030 * std::pow(vel01, 0.5);
 
     for (int k = 0; k < kNumPartials; ++k) {
         int    n       = k + 1;
@@ -752,13 +752,8 @@ void Engine::renderVoice(ClavVoice& v, float& outL, float& outR)
                 * double(params_.stereoSpread) * 0.3;
     sig += double(strike_noise) + damper_n;
 
-    // register gain (treble is brighter)
-    double key_pos = std::log(v.freq / 32.7) / std::log(1046.5 / 32.7);
-    key_pos = std::max(0.0, std::min(1.0, key_pos));
-    double reg_gain = 0.5 + 0.5 * key_pos;
-
-    outL += float((sig + side) * reg_gain);
-    outR += float((sig - side) * reg_gain);
+    outL += float(sig + side);
+    outR += float(sig - side);
 
     // --- voice retirement -------------------------------------------------
     if (v.releasing) {
