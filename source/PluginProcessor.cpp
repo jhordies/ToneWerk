@@ -22,22 +22,32 @@ Java_de_michi71_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobj
     });
 }
 
-// Called from ToneWerkActivity.onBackPressed() — already on JUCE's message thread on Android.
-// Closes the topmost open DialogWindow (audio/MIDI settings). Returns true if one was closed
-// so the Java side can suppress the default back-button behaviour (finishing the activity).
-extern "C" JNIEXPORT jboolean JNICALL
-Java_de_michi71_tonewerk_ToneWerkActivity_nativeBackPressed (JNIEnv*, jobject)
+// Called from ToneWerkActivity when the dismiss overlay is tapped.
+// Closes the topmost modal DialogWindow (audio/MIDI settings).
+extern "C" JNIEXPORT void JNICALL
+Java_de_michi71_tonewerk_ToneWerkActivity_nativeDismissDialog (JNIEnv*, jobject)
 {
-    auto& desktop = juce::Desktop::getInstance();
-    for (int i = desktop.getNumComponents() - 1; i >= 0; --i)
+    juce::MessageManager::callAsync ([]
     {
-        if (auto* dw = dynamic_cast<juce::DialogWindow*> (desktop.getComponent (i)))
+        for (int i = juce::Component::getNumCurrentlyModalComponents() - 1; i >= 0; --i)
         {
-            dw->closeButtonPressed();
-            return JNI_TRUE;
+            if (auto* dw = dynamic_cast<juce::DialogWindow*> (
+                    juce::Component::getCurrentlyModalComponent (i)))
+            {
+                dw->closeButtonPressed();
+                return;
+            }
         }
-    }
-    return JNI_FALSE;
+        auto& desktop = juce::Desktop::getInstance();
+        for (int i = desktop.getNumComponents() - 1; i >= 0; --i)
+        {
+            if (auto* dw = dynamic_cast<juce::DialogWindow*> (desktop.getComponent (i)))
+            {
+                dw->closeButtonPressed();
+                return;
+            }
+        }
+    });
 }
 #endif
 

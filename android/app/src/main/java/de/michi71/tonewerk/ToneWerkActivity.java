@@ -21,7 +21,7 @@ public class ToneWerkActivity extends JuceActivity
     static { System.loadLibrary ("juce_jni"); }
 
     private native void nativeShowAudioSettings();
-    private native boolean nativeBackPressed();
+    private native void nativeDismissDialog();
 
     @Override
     public void onCreate (Bundle savedInstanceState)
@@ -38,12 +38,41 @@ public class ToneWerkActivity extends JuceActivity
         saveBleMidiAddresses();
     }
 
-    // Close JUCE dialog on back gesture; fall through to default if no dialog is open.
+    // Close JUCE dialog on back gesture.
     @Override
     public void onBackPressed()
     {
-        if (!nativeBackPressed())
+        if (dismissOverlay != null)
+            dismissDialog();
+        else
             super.onBackPressed();
+    }
+
+    private View dismissOverlay = null;
+
+    private void showDismissOverlay()
+    {
+        if (dismissOverlay != null) return;
+        FrameLayout decor = (FrameLayout) getWindow().getDecorView();
+        View overlay = new View (this);
+        overlay.setBackgroundColor (Color.TRANSPARENT);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams (
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT);
+        overlay.setLayoutParams (lp);
+        overlay.setOnClickListener (v -> dismissDialog());
+        decor.addView (overlay);
+        dismissOverlay = overlay;
+    }
+
+    private void dismissDialog()
+    {
+        nativeDismissDialog();
+        if (dismissOverlay != null)
+        {
+            ((FrameLayout) getWindow().getDecorView()).removeView (dismissOverlay);
+            dismissOverlay = null;
+        }
     }
 
     // Reconnect previously used BLE MIDI devices on startup.
@@ -134,7 +163,10 @@ public class ToneWerkActivity extends JuceActivity
             lp.rightMargin = marginPx;
 
             btn.setLayoutParams (lp);
-            btn.setOnClickListener (v -> nativeShowAudioSettings());
+            btn.setOnClickListener (v -> {
+                nativeShowAudioSettings();
+                new Handler (Looper.getMainLooper()).postDelayed (() -> showDismissOverlay(), 300);
+            });
 
             decor.addView (btn);
         });
