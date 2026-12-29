@@ -2,11 +2,17 @@
 // SPDX-FileCopyrightText: 2026 Michi71
 package de.michi71.tonewerk;
 
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.ImageButton;
 import android.graphics.Color;
@@ -23,12 +29,24 @@ public class ToneWerkActivity extends JuceActivity
     private native void nativeShowAudioSettings();
     private native void nativeDismissDialog();
 
+    private static final String NOTIF_CHANNEL_ID = "tonework_audio";
+    private static final int    NOTIF_ID         = 1;
+
     @Override
     public void onCreate (Bundle savedInstanceState)
     {
         super.onCreate (savedInstanceState);
+        getWindow().addFlags (WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        startAudioForegroundService();
         addSettingsButton();
         reconnectBleMidi();
+    }
+
+    @Override
+    public void onDestroy()
+    {
+        stopForeground (true);
+        super.onDestroy();
     }
 
     @Override
@@ -132,6 +150,32 @@ public class ToneWerkActivity extends JuceActivity
         } catch (Exception e) {
             android.util.Log.w ("ToneWerk", "BLE MIDI save failed: " + e.getMessage());
         }
+    }
+
+    private void startAudioForegroundService()
+    {
+        NotificationManager nm = getSystemService (NotificationManager.class);
+        NotificationChannel ch = new NotificationChannel (
+            NOTIF_CHANNEL_ID, "ToneWerk Audio",
+            NotificationManager.IMPORTANCE_LOW);
+        ch.setDescription ("Keeps audio running in the background");
+        ch.setShowBadge (false);
+        nm.createNotificationChannel (ch);
+
+        PendingIntent pi = PendingIntent.getActivity (
+            this, 0,
+            new Intent (this, ToneWerkActivity.class),
+            PendingIntent.FLAG_IMMUTABLE);
+
+        Notification notif = new Notification.Builder (this, NOTIF_CHANNEL_ID)
+            .setContentTitle ("ToneWerk")
+            .setContentText ("Audio engine running")
+            .setSmallIcon (android.R.drawable.ic_lock_silent_mode_off)
+            .setContentIntent (pi)
+            .setOngoing (true)
+            .build();
+
+        startForeground (NOTIF_ID, notif);
     }
 
     private void addSettingsButton()
