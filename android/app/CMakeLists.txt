@@ -24,13 +24,8 @@ set(DEMO_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/../../demo")
 # new files without re-configure) is not a problem in practice.
 file(GLOB_RECURSE TONEWERK_SOURCES "${SOURCE_DIR}/*.cpp")
 
-# Engine cores — globbed per engine so new upstream files are picked up automatically.
-# Adapter files stay explicit: they are a fixed bridge layer and need no glob.
-file(GLOB_RECURSE TINES_SOURCES       "${ENGINE_DIR}/tines/src/core/*.cpp")
-file(GLOB_RECURSE REEDS_SOURCES       "${ENGINE_DIR}/reeds/src/core/*.cpp")
-file(GLOB_RECURSE HYBRID_CORE_SOURCES "${ENGINE_DIR}/hybrid/src/core/*.cpp")
-file(GLOB_RECURSE MODAL_SOURCES       "${ENGINE_DIR}/modal/src/*.cpp")
-file(GLOB         ADAPTER_SOURCES     "${ENGINE_DIR}/adapters/*.cpp")
+# Auto-discover pmp engines under engine/ — see android/discover_engines.cmake
+include("${CMAKE_CURRENT_SOURCE_DIR}/../discover_engines.cmake")
 
 # ── Oboe (bundled inside JUCE) ──────────────────────────────────────────────
 set(OBOE_DIR "${JUCE_DIR}/modules/juce_audio_devices/native/oboe")
@@ -187,15 +182,9 @@ add_library(juce_jni SHARED
     "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidBridge.cpp"
 
     # ── Sound engines ──────────────────────────────────────────────────────
-    # MK8 effect chain
-    "${ENGINE_DIR}/fx/src/core/mk8_fx.cpp"
-    # Engine cores and adapters — globbed so new upstream engines are picked up automatically
-    ${TINES_SOURCES}
-    ${REEDS_SOURCES}
-    ${HYBRID_CORE_SOURCES}
+    # ── Sound engines (auto-discovered by discover_engines.cmake) ──────────
+    ${ALL_ENGINE_SOURCES}
     ${HYBRID_BANK_SOURCES}
-    ${MODAL_SOURCES}
-    ${ADAPTER_SOURCES}
 
     # ── Binary data ────────────────────────────────────────────────────────
     "${BINARY_DATA_CPP}"
@@ -297,43 +286,9 @@ target_compile_definitions(juce_jni PRIVATE
     JucePlugin_AAXDisableMultiMono=0
 )
 
-# Engine namespace disambiguation + private include paths (matches engine/CMakeLists.txt)
-# Both COMPILE_DEFINITIONS and INCLUDE_DIRECTORIES must be set in one call per file
-# to avoid the second call silently dropping the first property.
-set_source_files_properties(
-    "${ENGINE_DIR}/adapters/tines_engine.cpp"
-    ${TINES_SOURCES}
-    PROPERTIES
-        COMPILE_DEFINITIONS "pmp=pmp_tines"
-        INCLUDE_DIRECTORIES "${ENGINE_DIR}/tines/src")
-
-set_source_files_properties(
-    "${ENGINE_DIR}/adapters/reeds_engine.cpp"
-    ${REEDS_SOURCES}
-    PROPERTIES
-        COMPILE_DEFINITIONS "pmp=pmp_reeds"
-        INCLUDE_DIRECTORIES "${ENGINE_DIR}/reeds/src")
-
-set_source_files_properties(
-    "${ENGINE_DIR}/adapters/hybrid_engine.cpp"
-    ${HYBRID_CORE_SOURCES}
-    ${HYBRID_BANK_SOURCES}
-    PROPERTIES
-        COMPILE_DEFINITIONS "pmp=pmp_hybrid"
-        INCLUDE_DIRECTORIES "${ENGINE_DIR}/hybrid/src")
-
-set_source_files_properties(
-    "${ENGINE_DIR}/adapters/modal_engine.cpp"
-    ${MODAL_SOURCES}
-    PROPERTIES
-        COMPILE_DEFINITIONS "pmp=pmp_modal"
-        INCLUDE_DIRECTORIES "${ENGINE_DIR}/modal/src;${ENGINE_DIR}/modal/include")
-
-# No fast math (matches engine/CMakeLists.txt rule — key_voice.cpp refuses it)
-set_source_files_properties(
-    "${ENGINE_DIR}/tines/src/core/key_voice.cpp"
-    "${ENGINE_DIR}/reeds/src/core/key_voice.cpp"
-    PROPERTIES COMPILE_FLAGS "-fno-fast-math")
+# Engine namespace disambiguation + private include paths — handled automatically
+# by apply_engine_flags() from discover_engines.cmake.
+apply_engine_flags()
 
 # ModalPiano hot path: fast math except finite-math-only (matches engine/CMakeLists.txt)
 set_source_files_properties(
