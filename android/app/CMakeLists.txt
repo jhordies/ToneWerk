@@ -172,6 +172,7 @@ add_library(juce_jni SHARED
     "${SOURCE_DIR}/Parameters.cpp"
     "${SOURCE_DIR}/PluginEditor.cpp"
     "${SOURCE_DIR}/PluginProcessor.cpp"
+    "${SOURCE_DIR}/AndroidBridge.cpp"
     "${SOURCE_DIR}/PresetManager.cpp"
     "${SOURCE_DIR}/Resampler.cpp"
     "${SOURCE_DIR}/Reverb.cpp"
