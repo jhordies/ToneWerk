@@ -1211,17 +1211,10 @@ PluginEditor::PluginEditor (PluginProcessor& p)
     canvas_.addAndMakeVisible (demoSeekBar_.get());
     // the design scaled to the window, in its proportions
     setResizable (true, true);
-   #if JUCE_ANDROID
-    // StandaloneFilterWindow calls setFullScreen(true) on Android which resizes us
-    // to fill the screen. Don't constrain it — resized() scales the canvas to fit any size.
-    canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
-    setSize (tw::Canvas::kWidth, tw::Canvas::kHeight);
-   #else
     setResizeLimits (tw::Canvas::kWidth * 3 / 4, tw::Canvas::kHeight * 3 / 4, tw::Canvas::kWidth * 3 / 2, tw::Canvas::kHeight * 3 / 2);
     getConstrainer()->setFixedAspectRatio (double (tw::Canvas::kWidth) / double (tw::Canvas::kHeight));
     canvas_.setBounds (0, 0, tw::Canvas::kWidth, tw::Canvas::kHeight);
     setSize (tw::Canvas::kWidth, tw::Canvas::kHeight);
-   #endif
     refreshPresetList();
     timerCallback();
     startTimerHz (8);

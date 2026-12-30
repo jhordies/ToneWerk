@@ -24,11 +24,13 @@ public class ToneWerkActivity extends JuceActivity
 
     private native void nativeShowAudioSettings();
     private native void nativeDismissDialog();
+    private native void nativeClearEditorConstrainer();
 
     @Override
     public void onCreate (Bundle savedInstanceState)
     {
         super.onCreate (savedInstanceState);
+        nativeClearEditorConstrainer();
         getWindow().addFlags (WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         startService (new Intent (this, AudioForegroundService.class));
         addSettingsButton();

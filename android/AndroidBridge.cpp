@@ -5,6 +5,20 @@
 #include <jni.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
+// Removes the resize constrainer from the editor so it doesn't fight JUCE's
+// setFullScreen(true) on Android. Called from ToneWerkActivity.onCreate via JNI
+// once the JUCE message loop is running; callAsync defers until the editor exists.
+extern "C" JNIEXPORT void JNICALL
+Java_eu_geekaboo_tonewerk_ToneWerkActivity_nativeClearEditorConstrainer (JNIEnv*, jobject)
+{
+    juce::MessageManager::callAsync ([]
+    {
+        if (auto* holder = juce::StandalonePluginHolder::getInstance())
+            if (auto* editor = holder->processor->getActiveEditor())
+                editor->setConstrainer (nullptr);
+    });
+}
+
 extern "C" JNIEXPORT void JNICALL
 Java_eu_geekaboo_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobject)
 {
