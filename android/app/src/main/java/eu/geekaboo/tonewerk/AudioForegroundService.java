@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
-package de.michi71.tonewerk;
+package eu.geekaboo.tonewerk;
 
 import android.app.Notification;
 import android.app.NotificationChannel;

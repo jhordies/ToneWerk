@@ -38,7 +38,7 @@
       android:allowBackup="false">
 
     <activity
-        android:name="de.michi71.tonewerk.ToneWerkActivity"
+        android:name="eu.geekaboo.tonewerk.ToneWerkActivity"
         android:configChanges="keyboard|keyboardHidden|orientation|screenSize|navigation|smallestScreenSize|screenLayout|uiMode"
         android:launchMode="singleTask"
         android:hardwareAccelerated="true"
@@ -50,7 +50,7 @@
     </activity>
 
     <service
-        android:name="de.michi71.tonewerk.AudioForegroundService"
+        android:name="eu.geekaboo.tonewerk.AudioForegroundService"
         android:foregroundServiceType="mediaPlayback"
         android:exported="false"/>
 

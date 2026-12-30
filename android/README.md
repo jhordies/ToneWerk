@@ -60,7 +60,7 @@ cmake --build Builds/host
 
 - **Stable release keystore** — CI currently generates a throwaway keystore on
   every run. This means installing an update requires uninstalling the old APK
-  first (`adb uninstall de.michi71.tonewerk`). Fix: generate a keystore once,
+  first (`adb uninstall eu.geekaboo.tonewerk`). Fix: generate a keystore once,
   store it as GitHub secrets (`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEY_ALIAS`,
   `ANDROID_KEY_PASSWORD`, `ANDROID_STORE_PASSWORD`), and wire them into the
   workflow's signing block.

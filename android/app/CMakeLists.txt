@@ -298,10 +298,10 @@ target_compile_definitions(juce_jni PRIVATE
     JucePlugin_AUMainType=0x61756d75          # kAudioUnitType_MusicDevice
     JucePlugin_AUExportPrefix=ToneWerkAU
     JucePlugin_AUExportPrefixQuoted="ToneWerkAU"
-    JucePlugin_CFBundleIdentifier="com.michi71.ToneWerk"
+    JucePlugin_CFBundleIdentifier="eu.geekaboo.ToneWerk"
     JucePlugin_VSTUniqueID=JucePlugin_PluginCode
     JucePlugin_VSTCategory=kPlugCategSynth
-    JucePlugin_AAXIdentifier="com.michi71.ToneWerk"
+    JucePlugin_AAXIdentifier="eu.geekaboo.ToneWerk"
     JucePlugin_AAXManufacturerCode=JucePlugin_ManufacturerCode
     JucePlugin_AAXProductId=JucePlugin_PluginCode
     JucePlugin_AAXCategory=0x101
