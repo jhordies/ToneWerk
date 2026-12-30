@@ -30,6 +30,7 @@ file(GLOB_RECURSE TINES_SOURCES       "${ENGINE_DIR}/tines/src/core/*.cpp")
 file(GLOB_RECURSE REEDS_SOURCES       "${ENGINE_DIR}/reeds/src/core/*.cpp")
 file(GLOB_RECURSE HYBRID_CORE_SOURCES "${ENGINE_DIR}/hybrid/src/core/*.cpp")
 file(GLOB_RECURSE MODAL_SOURCES       "${ENGINE_DIR}/modal/src/*.cpp")
+file(GLOB         ADAPTER_SOURCES     "${ENGINE_DIR}/adapters/*.cpp")
 
 # ── Oboe (bundled inside JUCE) ──────────────────────────────────────────────
 set(OBOE_DIR "${JUCE_DIR}/modules/juce_audio_devices/native/oboe")
@@ -188,20 +189,13 @@ add_library(juce_jni SHARED
     # ── Sound engines ──────────────────────────────────────────────────────
     # MK8 effect chain
     "${ENGINE_DIR}/fx/src/core/mk8_fx.cpp"
-    # Engine cores — globbed so new upstream files are picked up automatically
+    # Engine cores and adapters — globbed so new upstream engines are picked up automatically
     ${TINES_SOURCES}
-    "${ENGINE_DIR}/adapters/tines_engine.cpp"
     ${REEDS_SOURCES}
-    "${ENGINE_DIR}/adapters/reeds_engine.cpp"
     ${HYBRID_CORE_SOURCES}
     ${HYBRID_BANK_SOURCES}
-    "${ENGINE_DIR}/adapters/hybrid_engine.cpp"
     ${MODAL_SOURCES}
-    "${ENGINE_DIR}/adapters/modal_engine.cpp"
-    # LA engine
-    "${ENGINE_DIR}/adapters/la_engine.cpp"
-    # Sound engine interface
-    "${ENGINE_DIR}/adapters/sound_engine.cpp"
+    ${ADAPTER_SOURCES}
 
     # ── Binary data ────────────────────────────────────────────────────────
     "${BINARY_DATA_CPP}"
