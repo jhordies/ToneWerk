@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // SPDX-FileCopyrightText: 2026 Michi71
 #if JUCE_ANDROID
-#include "PluginProcessor.h"
+#include "../../source/PluginProcessor.h"
 #include <jni.h>
 #include <juce_audio_plugin_client/Standalone/juce_StandaloneFilterWindow.h>
 
 extern "C" JNIEXPORT void JNICALL
-Java_de_michi71_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobject)
+Java_eu_geekaboo_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobject)
 {
     juce::MessageManager::callAsync ([]
     {
@@ -17,7 +17,7 @@ Java_de_michi71_tonewerk_ToneWerkActivity_nativeShowAudioSettings (JNIEnv*, jobj
 
 // Closes the topmost modal DialogWindow (audio/MIDI settings).
 extern "C" JNIEXPORT void JNICALL
-Java_de_michi71_tonewerk_ToneWerkActivity_nativeDismissDialog (JNIEnv*, jobject)
+Java_eu_geekaboo_tonewerk_ToneWerkActivity_nativeDismissDialog (JNIEnv*, jobject)
 {
     juce::MessageManager::callAsync ([]
     {

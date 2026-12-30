@@ -175,6 +175,9 @@ add_library(juce_jni SHARED
     # CI always does a full configure, so this is safe in practice.
     ${TONEWERK_SOURCES}
 
+    # ── Android-specific glue ───────────────────────────────────────────────
+    "${CMAKE_CURRENT_SOURCE_DIR}/../AndroidBridge.cpp"
+
     # ── Sound engines ──────────────────────────────────────────────────────
     # MK8 effect chain
     "${ENGINE_DIR}/fx/src/core/mk8_fx.cpp"
