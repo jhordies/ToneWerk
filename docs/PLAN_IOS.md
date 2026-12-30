@@ -127,58 +127,109 @@ iOS by default). Evaluate at build time — may require no code at all.
 
 ## 4 — CI workflow: `.github/workflows/build-ios.yml`
 
-Pattern: mirror the existing `build.yml` macOS job.
+Pattern: mirror the existing `build.yml` macOS job. The repo is public so
+`macos-15` GitHub-hosted runners are free — no cost concern. The host bank
+embedding tool does **not** need a separate build step on macOS: it compiles
+natively as part of the normal CMake build (the cross-compilation problem only
+exists on Linux for Android).
 
 ```yaml
 name: Build iOS
 on:
+  workflow_dispatch:
   push:
     branches: [main, feature/ios-standalone-build]
+    tags: ['v*']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build-ios:
+    name: iOS
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-        with: { submodules: recursive, lfs: true }
+        with: { submodules: recursive }
 
-      - uses: actions/setup-java@v4         # for bank tool build (same as Android)
-        with: { java-version: '21', distribution: temurin }
+      - uses: mozilla-actions/sccache-action@v0.0.9
 
-      - name: Build host bank tool
-        run: cmake -B Builds/host -DTONEWERK_HOST_TOOL_ONLY=ON && cmake --build Builds/host
-
-      - name: Configure for iOS
+      - name: Configure
         run: |
           cmake -B Builds/ios -G Xcode \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
-            -DTONEWERK_LTO=OFF \
-            -DTONEWERK_EMBED_BANK_EXECUTABLE=Builds/host/engine/tools/tonewerk_embed_bank
+            -DTONEWERK_LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }} \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
-      - name: Build
-        run: xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
-               -scheme "ToneWerk - Standalone Plugin" \
-               -configuration Release \
-               -sdk iphoneos \
-               CODE_SIGN_IDENTITY="Apple Distribution" \
-               PROVISIONING_PROFILE_SPECIFIER="${{ secrets.IOS_PROFILE_SPECIFIER }}" \
-               archive -archivePath Builds/ios/ToneWerk.xcarchive
+      - name: Set up signing
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE: ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          if [ -z "$IOS_CERTIFICATE_P12" ]; then
+            echo "::notice::No signing secrets — build only, no archive."
+            exit 0
+          fi
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$IOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" $(security list-keychains -d user | tr -d '"')
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          printf '%s' "$IOS_PROVISIONING_PROFILE" | base64 --decode \
+            > ~/Library/MobileDevice/Provisioning\ Profiles/ToneWerk.mobileprovision
+
+      - name: Build / Archive
+        run: |
+          if security find-identity -v -p codesigning "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null | grep -q "Apple Distribution"; then
+            xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
+              -scheme "ToneWerk - Standalone Plugin" \
+              -configuration Release -sdk iphoneos \
+              CODE_SIGN_IDENTITY="Apple Distribution" \
+              PROVISIONING_PROFILE_SPECIFIER="${{ secrets.IOS_PROFILE_SPECIFIER }}" \
+              archive -archivePath Builds/ios/ToneWerk.xcarchive
+          else
+            xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
+              -scheme "ToneWerk - Standalone Plugin" \
+              -configuration Release -sdk iphoneos \
+              CODE_SIGN_IDENTITY=- build
+          fi
 
       - name: Export IPA
-        run: xcodebuild -exportArchive \
-               -archivePath Builds/ios/ToneWerk.xcarchive \
-               -exportPath Builds/ios/export \
-               -exportOptionsPlist packaging/ios-export-options.plist
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath Builds/ios/ToneWerk.xcarchive \
+            -exportPath Builds/ios/export \
+            -exportOptionsPlist packaging/ios-export-options.plist
+
+      - name: Read version
+        run: echo "VERSION=$(cat VERSION)" >> $GITHUB_ENV
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ToneWerk-${{ env.TONEWERK_VERSION }}-iOS
+          name: ToneWerk-${{ env.VERSION }}-iOS
           path: Builds/ios/export/ToneWerk.ipa
+          if-no-files-found: warn
+
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
 ```
 
-**Secrets needed** (same pattern as existing macOS signing):
+**Secrets needed** (same pattern as existing macOS signing in `build.yml`):
 - `IOS_CERTIFICATE_P12` — Apple Distribution certificate (base64)
 - `IOS_CERTIFICATE_PASSWORD`
 - `IOS_PROVISIONING_PROFILE` — `.mobileprovision` (base64)
@@ -207,27 +258,21 @@ jobs:
 
 1. `CMakeLists.txt` changes (§1a–f) — apply all six guards
 2. UI screen-fill guard for iOS (§2)
-3. Build the host bank tool first (needed for binary data embedding):
-   ```sh
-   cmake -B Builds/host -DTONEWERK_HOST_TOOL_ONLY=ON
-   cmake --build Builds/host
-   ```
-4. Configure for iOS:
+3. Configure for iOS (the host bank tool builds automatically as part of this):
    ```sh
    cmake -B Builds/ios -G Xcode \
          -DCMAKE_SYSTEM_NAME=iOS \
          -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
-         -DCMAKE_OSX_ARCHITECTURES=arm64 \
-         -DTONEWERK_EMBED_BANK_EXECUTABLE=Builds/host/engine/tools/tonewerk_embed_bank
+         -DCMAKE_OSX_ARCHITECTURES=arm64
    ```
-5. Open in Xcode:
+4. Open in Xcode:
    ```sh
    open Builds/ios/ToneWerk.xcodeproj
    ```
-6. In Xcode → Signing & Capabilities → select **Personal Team** (free Apple ID)
-7. Plug in iPad, select it as the run destination, hit **Run**
-8. On first run: iPad → Settings → General → VPN & Device Management → trust the developer certificate
-9. Assess settings button — check if JUCE's default iOS title bar suffices (§3)
+5. In Xcode → Signing & Capabilities → select **Personal Team** (free Apple ID)
+6. Plug in iPad, select it as the run destination, hit **Run**
+7. On first run: iPad → Settings → General → VPN & Device Management → trust the developer certificate
+8. Assess settings button — check if JUCE's default iOS title bar suffices (§3)
 
 > **7-day expiry**: personal team certificates expire after 7 days; re-run from
 > Xcode to renew. Good enough for a POC.
@@ -257,9 +302,12 @@ jobs:
 ## Notes
 
 - **Effort**: ~2 days assuming a macOS machine with Xcode is available for local
-  verification. CI-only iteration is possible but each cycle costs ~100 billed
-  minutes (macOS ×10 multiplier).
+  verification (Phase A). CI iteration is free — the repo is public so
+  `macos-15` GitHub-hosted runners have no cost.
 - **No engine changes needed.** The engines are platform-agnostic C++17.
+- **No host bank tool cross-compilation problem.** On macOS the tool builds
+  natively as part of the normal CMake configure — no separate build step needed
+  (unlike Android where it must run on x86-64 Linux before cross-compiling).
 - **BLE MIDI on iOS**: JUCE 9 handles it automatically via CoreBluetooth;
   `AudioDeviceSelectorComponent` shows a Bluetooth button. No Java layer needed.
 - **Parameter IDs and preset compatibility**: fully preserved — iOS and macOS
