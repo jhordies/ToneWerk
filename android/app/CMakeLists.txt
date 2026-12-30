@@ -24,6 +24,13 @@ set(DEMO_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/../../demo")
 # new files without re-configure) is not a problem in practice.
 file(GLOB_RECURSE TONEWERK_SOURCES "${SOURCE_DIR}/*.cpp")
 
+# Engine cores — globbed per engine so new upstream files are picked up automatically.
+# Adapter files stay explicit: they are a fixed bridge layer and need no glob.
+file(GLOB_RECURSE TINES_SOURCES       "${ENGINE_DIR}/tines/src/core/*.cpp")
+file(GLOB_RECURSE REEDS_SOURCES       "${ENGINE_DIR}/reeds/src/core/*.cpp")
+file(GLOB_RECURSE HYBRID_CORE_SOURCES "${ENGINE_DIR}/hybrid/src/core/*.cpp")
+file(GLOB_RECURSE MODAL_SOURCES       "${ENGINE_DIR}/modal/src/*.cpp")
+
 # ── Oboe (bundled inside JUCE) ──────────────────────────────────────────────
 set(OBOE_DIR "${JUCE_DIR}/modules/juce_audio_devices/native/oboe")
 add_subdirectory(${OBOE_DIR} ./oboe)
@@ -181,31 +188,15 @@ add_library(juce_jni SHARED
     # ── Sound engines ──────────────────────────────────────────────────────
     # MK8 effect chain
     "${ENGINE_DIR}/fx/src/core/mk8_fx.cpp"
-    # Rhodes engine
-    "${ENGINE_DIR}/tines/src/core/params.cpp"
-    "${ENGINE_DIR}/tines/src/core/tine_designer.cpp"
-    "${ENGINE_DIR}/tines/src/core/key_voice.cpp"
-    "${ENGINE_DIR}/tines/src/core/engine.cpp"
+    # Engine cores — globbed so new upstream files are picked up automatically
+    ${TINES_SOURCES}
     "${ENGINE_DIR}/adapters/tines_engine.cpp"
-    # Reed engine
-    "${ENGINE_DIR}/reeds/src/core/params.cpp"
-    "${ENGINE_DIR}/reeds/src/core/reed_designer.cpp"
-    "${ENGINE_DIR}/reeds/src/core/key_voice.cpp"
-    "${ENGINE_DIR}/reeds/src/core/engine.cpp"
+    ${REEDS_SOURCES}
     "${ENGINE_DIR}/adapters/reeds_engine.cpp"
-    # Hybrid engine
-    "${ENGINE_DIR}/hybrid/src/core/params.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/engine.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/hybrid_bank.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/hybrid_player.cpp"
+    ${HYBRID_CORE_SOURCES}
     ${HYBRID_BANK_SOURCES}
     "${ENGINE_DIR}/adapters/hybrid_engine.cpp"
-    # Modal engine
-    "${ENGINE_DIR}/modal/src/piano/ModalPiano.cpp"
-    "${ENGINE_DIR}/modal/src/piano/StringModel.cpp"
-    "${ENGINE_DIR}/modal/src/piano/ScaleDesign.cpp"
-    "${ENGINE_DIR}/modal/src/piano/PianoInstrument.cpp"
-    "${ENGINE_DIR}/modal/src/ParallelFor.cpp"
+    ${MODAL_SOURCES}
     "${ENGINE_DIR}/adapters/modal_engine.cpp"
     # LA engine
     "${ENGINE_DIR}/adapters/la_engine.cpp"
@@ -317,30 +308,21 @@ target_compile_definitions(juce_jni PRIVATE
 # to avoid the second call silently dropping the first property.
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/tines_engine.cpp"
-    "${ENGINE_DIR}/tines/src/core/params.cpp"
-    "${ENGINE_DIR}/tines/src/core/tine_designer.cpp"
-    "${ENGINE_DIR}/tines/src/core/key_voice.cpp"
-    "${ENGINE_DIR}/tines/src/core/engine.cpp"
+    ${TINES_SOURCES}
     PROPERTIES
         COMPILE_DEFINITIONS "pmp=pmp_tines"
         INCLUDE_DIRECTORIES "${ENGINE_DIR}/tines/src")
 
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/reeds_engine.cpp"
-    "${ENGINE_DIR}/reeds/src/core/params.cpp"
-    "${ENGINE_DIR}/reeds/src/core/reed_designer.cpp"
-    "${ENGINE_DIR}/reeds/src/core/key_voice.cpp"
-    "${ENGINE_DIR}/reeds/src/core/engine.cpp"
+    ${REEDS_SOURCES}
     PROPERTIES
         COMPILE_DEFINITIONS "pmp=pmp_reeds"
         INCLUDE_DIRECTORIES "${ENGINE_DIR}/reeds/src")
 
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/hybrid_engine.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/params.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/engine.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/hybrid_bank.cpp"
-    "${ENGINE_DIR}/hybrid/src/core/hybrid_player.cpp"
+    ${HYBRID_CORE_SOURCES}
     ${HYBRID_BANK_SOURCES}
     PROPERTIES
         COMPILE_DEFINITIONS "pmp=pmp_hybrid"
@@ -348,11 +330,7 @@ set_source_files_properties(
 
 set_source_files_properties(
     "${ENGINE_DIR}/adapters/modal_engine.cpp"
-    "${ENGINE_DIR}/modal/src/piano/ModalPiano.cpp"
-    "${ENGINE_DIR}/modal/src/piano/StringModel.cpp"
-    "${ENGINE_DIR}/modal/src/piano/ScaleDesign.cpp"
-    "${ENGINE_DIR}/modal/src/piano/PianoInstrument.cpp"
-    "${ENGINE_DIR}/modal/src/ParallelFor.cpp"
+    ${MODAL_SOURCES}
     PROPERTIES
         COMPILE_DEFINITIONS "pmp=pmp_modal"
         INCLUDE_DIRECTORIES "${ENGINE_DIR}/modal/src;${ENGINE_DIR}/modal/include")
