@@ -19,6 +19,11 @@ set(SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../source")
 set(ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../assets")
 set(DEMO_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/../../demo")
 
+# Glob all plugin source files so upstream additions are picked up automatically.
+# CI always does a full reconfigure, so the GLOB limitation (no re-glob on
+# new files without re-configure) is not a problem in practice.
+file(GLOB_RECURSE TONEWERK_SOURCES "${SOURCE_DIR}/*.cpp")
+
 # ── Oboe (bundled inside JUCE) ──────────────────────────────────────────────
 set(OBOE_DIR "${JUCE_DIR}/modules/juce_audio_devices/native/oboe")
 add_subdirectory(${OBOE_DIR} ./oboe)
@@ -164,18 +169,11 @@ enable_language(ASM)
 add_library(juce_jni SHARED
 
     # ── ToneWerk plugin source ──────────────────────────────────────────────
-    "${SOURCE_DIR}/InstrumentVoice.cpp"
-    "${SOURCE_DIR}/Limiter.cpp"
-    "${SOURCE_DIR}/LookAndFeel.cpp"
-    "${SOURCE_DIR}/MidiLearn.cpp"
-    "${SOURCE_DIR}/MidiPlayer.cpp"
-    "${SOURCE_DIR}/Parameters.cpp"
-    "${SOURCE_DIR}/PluginEditor.cpp"
-    "${SOURCE_DIR}/PluginProcessor.cpp"
-    "${SOURCE_DIR}/AndroidBridge.cpp"
-    "${SOURCE_DIR}/PresetManager.cpp"
-    "${SOURCE_DIR}/Resampler.cpp"
-    "${SOURCE_DIR}/Reverb.cpp"
+    # GLOB picks up all .cpp files in source/ automatically, so new upstream
+    # files are included without touching this CMakeLists.txt.
+    # Note: CMake does not re-glob on new files without a re-configure, but
+    # CI always does a full configure, so this is safe in practice.
+    ${TONEWERK_SOURCES}
 
     # ── Sound engines ──────────────────────────────────────────────────────
     # MK8 effect chain
