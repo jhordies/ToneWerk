@@ -92,7 +92,7 @@ android {
                 cmake {
                     cFlags("-O3")
                     cppFlags("-O3")
-                    arguments("-DJUCE_BUILD_CONFIGURATION=RELEASE")
+                    arguments("-DJUCE_BUILD_CONFIGURATION=RELEASE", "-DCMAKE_BUILD_TYPE=Release")
                 }
             }
             dimension("default")
