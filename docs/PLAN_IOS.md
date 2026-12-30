@@ -203,20 +203,53 @@ jobs:
 
 ## 6 — Work sequence
 
-1. `CMakeLists.txt` changes (§1a–f) — verify locally with simulator first:
-   ```sh
-   cmake -B Builds/ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS \
-         -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_OSX_ARCHITECTURES=arm64 \
-         -DTONEWERK_EMBED_BANK_EXECUTABLE=…
-   xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
-              -scheme "ToneWerk - Standalone Plugin" \
-              -sdk iphonesimulator -configuration Debug build
-   ```
+### Phase A — POC: run on personal iPad from a Mac (free Apple ID, no cost)
+
+1. `CMakeLists.txt` changes (§1a–f) — apply all six guards
 2. UI screen-fill guard for iOS (§2)
-3. Assess settings button — test if JUCE's default iOS title bar suffices (§3)
-4. `packaging/ios-export-options.plist`
-5. `.github/workflows/build-ios.yml`
-6. Add signing secrets to `jhordies/ToneWerk` repository settings
+3. Build the host bank tool first (needed for binary data embedding):
+   ```sh
+   cmake -B Builds/host -DTONEWERK_HOST_TOOL_ONLY=ON
+   cmake --build Builds/host
+   ```
+4. Configure for iOS:
+   ```sh
+   cmake -B Builds/ios -G Xcode \
+         -DCMAKE_SYSTEM_NAME=iOS \
+         -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+         -DCMAKE_OSX_ARCHITECTURES=arm64 \
+         -DTONEWERK_EMBED_BANK_EXECUTABLE=Builds/host/engine/tools/tonewerk_embed_bank
+   ```
+5. Open in Xcode:
+   ```sh
+   open Builds/ios/ToneWerk.xcodeproj
+   ```
+6. In Xcode → Signing & Capabilities → select **Personal Team** (free Apple ID)
+7. Plug in iPad, select it as the run destination, hit **Run**
+8. On first run: iPad → Settings → General → VPN & Device Management → trust the developer certificate
+9. Assess settings button — check if JUCE's default iOS title bar suffices (§3)
+
+> **7-day expiry**: personal team certificates expire after 7 days; re-run from
+> Xcode to renew. Good enough for a POC.
+
+---
+
+### Phase B — Proper distribution (CI + TestFlight / App Store)
+
+1. Enroll in the **Apple Developer Program** ($99/year)
+2. In [developer.apple.com](https://developer.apple.com):
+   - Create an **App ID**: `de.michi71.tonewerk` (or fork equivalent)
+   - Create an **App Store Distribution Certificate** and export as `.p12`
+   - Create a **Distribution Provisioning Profile** for the App ID
+3. `packaging/ios-export-options.plist` (§5) — fill in real `teamID`
+4. `.github/workflows/build-ios.yml` (§4)
+5. Add secrets to `jhordies/ToneWerk` repository settings:
+   - `IOS_CERTIFICATE_P12` — `base64 -w0 certificate.p12`
+   - `IOS_CERTIFICATE_PASSWORD`
+   - `IOS_PROVISIONING_PROFILE` — `base64 -w0 profile.mobileprovision`
+   - `IOS_PROFILE_SPECIFIER` — profile name string
+6. Push → CI builds IPA → download artifact → upload to **App Store Connect**
+   → distribute via **TestFlight** (beta) or **App Store** (public)
 7. Merge iOS work into `main` on fork, open PR to `Michi71/ToneWerk`
 
 ---
