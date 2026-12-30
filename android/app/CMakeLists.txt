@@ -296,9 +296,13 @@ set_source_files_properties(
     PROPERTIES COMPILE_FLAGS "-O3 -ffast-math -fno-finite-math-only")
 
 # Hybrid bank objects: unoptimised (they're just large data arrays)
-foreach(src ${HYBRID_BANK_SOURCES})
-    set_source_files_properties("${src}" PROPERTIES COMPILE_FLAGS "-O0")
-endforeach()
+# Also need hybrid include path and namespace — not covered by apply_engine_flags()
+# since they are generated files outside the engine glob.
+set_source_files_properties(${HYBRID_BANK_SOURCES}
+    PROPERTIES
+        COMPILE_DEFINITIONS "pmp=pmp_hybrid"
+        INCLUDE_DIRECTORIES "${ENGINE_DIR}/hybrid/src"
+        COMPILE_FLAGS "-O0")
 
 target_compile_features(juce_jni PRIVATE cxx_std_20)
 
