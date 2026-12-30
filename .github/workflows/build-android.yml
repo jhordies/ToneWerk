@@ -18,7 +18,7 @@ name: Build Android
 on:
   workflow_dispatch:
   push:
-    branches: [feature/android-standalone-build]
+    branches: [main, feature/android-standalone-build]
     tags: ['v*']
 
 concurrency:
