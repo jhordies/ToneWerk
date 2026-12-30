@@ -11,6 +11,21 @@ modal grand pianos (a full physical string model, based on OpenPiano), and an LA
 attack over a synthesised body, from [Donald D500](https://github.com/Michi71/Donald_D500)). The list, the voicing controls and the licences are in [docs/INSTRUMENTS.md](docs/INSTRUMENTS.md). Built with [JUCE](https://juce.com) on the [Pamplejuce](https://github.com/sudara/pamplejuce)
 template for **macOS, Linux and Windows** as **VST3, AU (macOS), CLAP, LV2 (Linux) and Standalone**.
 
+## Download
+
+The [latest release](https://github.com/Michi71/ToneWerk/releases/latest) has a zip for macOS, Windows and Linux.
+
+On macOS, [Homebrew](https://brew.sh) installs the AU, VST3, CLAP and standalone app with one line:
+
+```bash
+brew install --cask michi71/tap/tonewerk
+```
+
+`brew upgrade` updates them. If you copied the plugin into place by hand before, add `--force`.
+
+On Linux, unpack the zip and run `./install.sh` in it (in releases after 0.7.0). It copies the plugins to
+`~/.vst3`, `~/.clap` and `~/.lv2`, without root; run it again with a newer zip to update.
+
 ## Repository layout
 
 | Folder | Contents |
