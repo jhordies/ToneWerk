@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 jhordies
+#
+# Builds ToneWerk as an iOS Standalone app (+ embedded AUv3).
+# The build is unsigned by default — sufficient for CI verification and for
+# installing on a personal device via Xcode (free Apple ID, 7-day cert).
+#
+# When IOS_CERTIFICATE_P12, IOS_CERTIFICATE_PASSWORD and
+# IOS_PROVISIONING_PROFILE secrets are present, the build is signed and
+# an IPA is exported for TestFlight / App Store distribution.
+
+name: Build iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-ios:
+    name: iOS
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - uses: mozilla-actions/sccache-action@v0.0.9
+
+      - name: Read version
+        run: echo "VERSION=$(cat VERSION)" >> $GITHUB_ENV
+
+      - name: Configure
+        run: |
+          cmake -B Builds/ios -G Xcode -S ios \
+            -DCMAKE_SYSTEM_NAME=iOS \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DTONEWERK_LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }} \
+            -DCMAKE_C_COMPILER_LAUNCHER=sccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
+
+      - name: Set up signing
+        if: env.IOS_CERTIFICATE_P12 != ''
+        env:
+          IOS_CERTIFICATE_P12:       ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD:  ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE:  ${{ secrets.IOS_PROVISIONING_PROFILE }}
+        run: |
+          keychain="$RUNNER_TEMP/signing.keychain-db"
+          password=$(uuidgen)
+          security create-keychain -p "$password" "$keychain"
+          security set-keychain-settings -lut 21600 "$keychain"
+          security unlock-keychain -p "$password" "$keychain"
+          printf '%s' "$IOS_CERTIFICATE_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security import "$RUNNER_TEMP/cert.p12" -k "$keychain" \
+            -P "$IOS_CERTIFICATE_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          security set-key-partition-list \
+            -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" > /dev/null
+          security list-keychains -d user -s "$keychain" \
+            $(security list-keychains -d user | tr -d '"')
+          mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
+          printf '%s' "$IOS_PROVISIONING_PROFILE" | base64 --decode \
+            > ~/Library/MobileDevice/Provisioning\ Profiles/ToneWerk.mobileprovision
+
+      - name: Build
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_PROFILE_SPECIFIER: ${{ secrets.IOS_PROFILE_SPECIFIER }}
+        run: |
+          if [ -n "$IOS_CERTIFICATE_P12" ]; then
+            xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
+              -scheme "ToneWerk - Standalone Plugin" \
+              -configuration Release -sdk iphoneos \
+              CODE_SIGN_IDENTITY="Apple Distribution" \
+              PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_SPECIFIER" \
+              archive -archivePath Builds/ios/ToneWerk.xcarchive
+          else
+            xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
+              -scheme "ToneWerk - Standalone Plugin" \
+              -configuration Release -sdk iphoneos \
+              CODE_SIGN_IDENTITY=- build
+          fi
+
+      - name: Export IPA
+        if: env.IOS_CERTIFICATE_P12 != ''
+        env:
+          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
+        run: |
+          xcodebuild -exportArchive \
+            -archivePath Builds/ios/ToneWerk.xcarchive \
+            -exportPath Builds/ios/export \
+            -exportOptionsPlist packaging/ios-export-options.plist
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ToneWerk-${{ env.VERSION }}-iOS
+          path: |
+            Builds/ios/export/ToneWerk.ipa
+            Builds/ios/**/*.app
+          if-no-files-found: warn
+
+      - name: Remove signing keychain
+        if: always()
+        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+
+  release-ios:
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    needs: [build-ios]
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+      - uses: softprops/action-gh-release@v2
+        with:
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            Unofficial iOS build of ToneWerk, made from the jhordies fork. Not made or supported by Michi71.
+            Report problems at https://github.com/jhordies/ToneWerk/issues, not in the upstream repository.
+          make_latest: false
+          files: '*/*.ipa'
