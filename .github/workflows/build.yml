@@ -132,7 +132,11 @@ jobs:
         if: matrix.pluginval-binary != ''
         run: |
           curl -fL --retry 5 --retry-all-errors --retry-delay 10 -O "https://github.com/Tracktion/pluginval/releases/download/v1.0.4/pluginval_${{ runner.os }}.zip"
-          unzip -o pluginval_${{ runner.os }}.zip
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z x pluginval_${{ runner.os }}.zip
+          else
+            unzip -o pluginval_${{ runner.os }}.zip
+          fi
           validate=(${{ matrix.pluginval-binary }} --strictness-level 10 --verbose --validate "${{ env.VST3_PATH }}")
           # Linux: pluginval 1.0.4 itself crashes now and then while it unloads the
           # plugin after all tests have passed; only that case is run again.
@@ -204,7 +208,11 @@ jobs:
         run: |
           cp "${{ github.workspace }}/LICENSE" LICENSE.txt
           cp "${{ github.workspace }}/packaging/CREDITS.md" CREDITS.md
-          zip -r "${{ env.ARTIFACT_NAME }}.zip" . --exclude "*.a" --exclude "*.lib" --exclude "*.pdb"
+          if [ "${{ runner.os }}" = "Windows" ]; then
+            7z a -tzip "${{ env.ARTIFACT_NAME }}.zip" "-xr!*.a" "-xr!*.lib" "-xr!*.pdb" .
+          else
+            zip -r "${{ env.ARTIFACT_NAME }}.zip" . --exclude "*.a" --exclude "*.lib" --exclude "*.pdb"
+          fi
 
       - name: Upload
         uses: actions/upload-artifact@v4
