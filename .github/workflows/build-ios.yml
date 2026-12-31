@@ -47,6 +47,8 @@ jobs:
 
       - name: Configure
         run: |
+          # Ensure Homebrew cmake takes precedence over the system one
+          export PATH="/opt/homebrew/bin:$PATH"
           cmake -B Builds/ios -G Xcode -S ios \
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
