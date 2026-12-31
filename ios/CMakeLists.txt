@@ -27,6 +27,10 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_DIR}")
 file(STRINGS "${ROOT_DIR}/VERSION" CURRENT_VERSION LIMIT_COUNT 1)
 string(REGEX MATCH "^([0-9]+\\.[0-9]+\\.[0-9]+)" CURRENT_VERSION "${CURRENT_VERSION}")
 
+# PamplejuceVersion does configure_file(VERSION ...) relative to CMAKE_SOURCE_DIR (ios/).
+# Give it a VERSION file to find; our version is already set above so the file read is harmless.
+configure_file("${ROOT_DIR}/VERSION" "${CMAKE_CURRENT_SOURCE_DIR}/VERSION" COPYONLY)
+
 include(PamplejuceVersion)
 # PamplejuceMacOS sets CMAKE_OSX_DEPLOYMENT_TARGET; on iOS the caller sets it
 # via -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 before project().
@@ -43,7 +47,8 @@ project(${PROJECT_NAME} VERSION ${CURRENT_VERSION})
 include(PamplejuceFunctions)
 
 # Keep the iOS deployment target out of JUCE's host juceaide build.
-pamplejuce_add_juce("${JUCE_DIR}")
+# Pass an explicit binary directory because JUCE is outside the ios/ source tree.
+pamplejuce_add_juce("${JUCE_DIR}" JUCE)
 
 add_subdirectory("${ENGINE_DIR}" engine)
 
