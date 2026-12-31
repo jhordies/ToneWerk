@@ -18,7 +18,7 @@ Working on:
 
 ## Getting the APK
 
-Every push to `feature/android-standalone-build` triggers
+Every push to `main` and every pull request triggers
 [`build-android.yml`](../.github/workflows/build-android.yml) on
 `jhordies/ToneWerk`. Download the latest artifact from the
 [Actions tab](https://github.com/jhordies/ToneWerk/actions/workflows/build-android.yml).

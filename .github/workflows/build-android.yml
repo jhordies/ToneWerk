@@ -18,8 +18,9 @@ name: Build Android
 on:
   workflow_dispatch:
   push:
-    branches: [main, feature/android-standalone-build]
+    branches: [main]
     tags: ['v*']
+  pull_request:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
