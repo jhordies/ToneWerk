@@ -81,21 +81,30 @@ jobs:
           printf '%s' "$IOS_PROVISIONING_PROFILE" | base64 --decode \
             > ~/Library/MobileDevice/Provisioning\ Profiles/ToneWerk.mobileprovision
 
+      - name: List schemes
+        run: |
+          xcodebuild -project Builds/ios/ToneWerk.xcodeproj -list 2>&1
+
       - name: Build
         env:
           IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
           IOS_PROFILE_SPECIFIER: ${{ secrets.IOS_PROFILE_SPECIFIER }}
         run: |
+          # Derive the standalone scheme name from what JUCE actually generated
+          SCHEME=$(xcodebuild -project Builds/ios/ToneWerk.xcodeproj -list 2>&1 \
+            | awk '/Schemes:/{found=1; next} found && /Standalone/{print; exit}' \
+            | xargs)
+          echo "Using scheme: $SCHEME"
           if [ -n "$IOS_CERTIFICATE_P12" ]; then
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
-              -scheme "ToneWerk - Standalone Plugin" \
+              -scheme "$SCHEME" \
               -configuration Release -sdk iphoneos \
               CODE_SIGN_IDENTITY="Apple Distribution" \
               PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_SPECIFIER" \
               archive -archivePath Builds/ios/ToneWerk.xcarchive
           else
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
-              -scheme "ToneWerk - Standalone Plugin" \
+              -scheme "$SCHEME" \
               -configuration Release -sdk iphoneos \
               CODE_SIGN_IDENTITY=- build
           fi
@@ -108,7 +117,7 @@ jobs:
           xcodebuild -exportArchive \
             -archivePath Builds/ios/ToneWerk.xcarchive \
             -exportPath Builds/ios/export \
-            -exportOptionsPlist packaging/ios-export-options.plist
+            -exportOptionsPlist ios/export-options.plist
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
