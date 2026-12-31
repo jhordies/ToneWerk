@@ -19,6 +19,12 @@ set(SOURCE_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../source")
 set(ASSETS_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../../assets")
 set(DEMO_DIR   "${CMAKE_CURRENT_SOURCE_DIR}/../../demo")
 
+# The version follows the VERSION file of the repository, so syncing with upstream needs no edit here.
+file(STRINGS "${CMAKE_CURRENT_SOURCE_DIR}/../../VERSION" TONEWERK_VERSION_LINE LIMIT_COUNT 1)
+string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _ "${TONEWERK_VERSION_LINE}")
+set(APP_VERSION "${CMAKE_MATCH_1}.${CMAKE_MATCH_2}.${CMAKE_MATCH_3}")
+math(EXPR APP_VERSION_HEX "(${CMAKE_MATCH_1} << 16) | (${CMAKE_MATCH_2} << 8) | ${CMAKE_MATCH_3}" OUTPUT_FORMAT HEXADECIMAL)
+
 # Glob all plugin source files so upstream additions are picked up automatically.
 # CI always does a full reconfigure, so the GLOB limitation (no re-glob on
 # new files without re-configure) is not a problem in practice.
@@ -39,12 +45,13 @@ set_source_files_properties("${ANDROID_NDK}/sources/android/cpufeatures/cpu-feat
 # ── Global compile definitions ───────────────────────────────────────────────
 add_definitions(
     -DJUCE_ANDROID=1
+    -DTONEWERK_UNOFFICIAL_BUILD=1
     -DJUCE_ANDROID_API_VERSION=24
     -DJUCE_ANDROID_GL_ES_VERSION_3_0=1
     -DJUCE_PUSH_NOTIFICATIONS=1
     -DJUCE_PUSH_NOTIFICATIONS_ACTIVITY="com/rmsl/juce/JuceActivity"
-    -DJUCE_APP_VERSION="0.7.0"
-    -DJUCE_APP_VERSION_HEX=0x70000
+    -DJUCE_APP_VERSION="${APP_VERSION}"
+    -DJUCE_APP_VERSION_HEX=${APP_VERSION_HEX}
     # Module availability
     -DJUCE_MODULE_AVAILABLE_juce_audio_basics=1
     -DJUCE_MODULE_AVAILABLE_juce_audio_devices=1
@@ -71,7 +78,7 @@ add_definitions(
     -DJUCE_USE_OPUS=0
     # ToneWerk project info
     -DPRODUCT_NAME_WITHOUT_VERSION="ToneWerk"
-    -DVERSION="0.7.0"
+    -DVERSION="${APP_VERSION}"
 )
 
 if(JUCE_BUILD_CONFIGURATION MATCHES "DEBUG")
@@ -262,7 +269,7 @@ target_compile_definitions(juce_jni PRIVATE
     JucePlugin_IsMidiEffect=0
     JucePlugin_EditorRequiresKeyboardFocus=0
     JucePlugin_VersionString="${APP_VERSION}"
-    JucePlugin_VersionCode=0x70000
+    JucePlugin_VersionCode=${APP_VERSION_HEX}
     JucePlugin_Build_VST=0
     JucePlugin_Build_VST3=0
     JucePlugin_Build_AU=0

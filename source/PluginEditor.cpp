@@ -742,7 +742,11 @@ public:
         link ("openwurli", "https://github.com/hal0zer0/openwurli");
         link ("JUCE", "https://juce.com");
 
+#ifdef TONEWERK_UNOFFICIAL_BUILD
+        setSize (420, 440);
+#else
         setSize (420, 400);
+#endif
     }
     void paint (juce::Graphics& g) override
     {
@@ -762,6 +766,9 @@ public:
                              "Upright Piano KW by FreePats (CC0)."),
             276.0f, 68.0f);
         paragraph (g, "LA piano: Donald D500 (AGPLv3), MuseScore_General (MIT).", 344.0f, 20.0f);
+#ifdef TONEWERK_UNOFFICIAL_BUILD
+        paragraph (g, "Unofficial Android build, not made or supported by Michi71. Report problems at github.com/jhordies/ToneWerk/issues.", 372.0f, 34.0f);
+#endif
     }
     void resized() override
     {
