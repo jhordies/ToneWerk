@@ -150,6 +150,9 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           prerelease: ${{ contains(github.ref_name, '-') }}
+          body: |
+            Unofficial Android build of ToneWerk, made from the jhordies fork. It is not made or supported by Michi71.
+            Report problems at https://github.com/jhordies/ToneWerk/issues, not in the upstream repository.
           # The existing desktop workflow owns make_latest; this job only attaches the APK.
           make_latest: false
           files: '*/*.apk'

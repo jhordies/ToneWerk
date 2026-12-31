@@ -1,9 +1,14 @@
 # ToneWerk Android
 
 This directory contains the Android standalone build for ToneWerk.
-It lives in the [`jhordies/ToneWerk`](https://github.com/jhordies/ToneWerk) fork
-on the `feature/android-standalone-build` branch while upstream discussion
-([Michi71/ToneWerk#77](https://github.com/Michi71/ToneWerk/issues/77)) is ongoing.
+It lives in the [`jhordies/ToneWerk`](https://github.com/jhordies/ToneWerk) fork. Upstream declined mobile
+support ([Michi71/ToneWerk#77](https://github.com/Michi71/ToneWerk/issues/77)), so the fork is long-lived.
+
+> **Unofficial build.** The Android build is made and supported by the
+> [`jhordies/ToneWerk`](https://github.com/jhordies/ToneWerk) fork, not by Michi71, the author of ToneWerk.
+> Report problems with it in the [fork's issues](https://github.com/jhordies/ToneWerk/issues), not upstream.
+> It uses its own application ID, `eu.geekaboo.tonewerk`, and the app label, the about box and the
+> release notes say that it is unofficial.
 
 ## Status
 

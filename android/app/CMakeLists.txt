@@ -39,6 +39,7 @@ set_source_files_properties("${ANDROID_NDK}/sources/android/cpufeatures/cpu-feat
 # ── Global compile definitions ───────────────────────────────────────────────
 add_definitions(
     -DJUCE_ANDROID=1
+    -DTONEWERK_UNOFFICIAL_BUILD=1
     -DJUCE_ANDROID_API_VERSION=24
     -DJUCE_ANDROID_GL_ES_VERSION_3_0=1
     -DJUCE_PUSH_NOTIFICATIONS=1
