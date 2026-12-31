@@ -1,9 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-or-later -->
 <!-- SPDX-FileCopyrightText: 2026 Michi71 -->
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    android:versionCode="7000"
-    android:versionName="0.7.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
   <supports-screens
       android:smallScreens="true"

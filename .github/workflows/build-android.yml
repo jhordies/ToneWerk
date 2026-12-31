@@ -64,15 +64,11 @@ jobs:
           key: gradle-${{ runner.os }}-${{ hashFiles('android/**/*.gradle*', 'android/gradle/wrapper/gradle-wrapper.properties') }}
           restore-keys: gradle-${{ runner.os }}-
 
-      # Read the version from the VERSION file (simpler than a full CMake configure
-      # which would try to include PamplejuceMacOS.cmake etc. on a Linux runner).
+      # Only for the artifact name: the app itself reads VERSION in android/app (CMakeLists.txt, build.gradle).
       - name: Read version
         run: |
           VERSION=$(cat VERSION)
           echo "VERSION=${VERSION}" >> $GITHUB_ENV
-          # Compute hex version: e.g. 0.7.0 → 0x70000
-          IFS='.' read -r major minor patch <<< "${VERSION}"
-          printf "VERSION_HEX=0x%x%02x%02x\n" "${major}" "${minor}" "${patch}" >> $GITHUB_ENV
 
       # Build the bank embedding tool natively on the host (x86-64 Linux).
       # Cross-compiling it for Android would prevent it from running during the build.

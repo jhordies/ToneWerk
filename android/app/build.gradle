@@ -29,6 +29,10 @@ android {
 
     defaultConfig {
         applicationId("eu.geekaboo.tonewerk")
+        // from the VERSION file of the repository: 0.7.0 gives code 7000
+        def (major, minor, patch) = file("../../VERSION").text.trim().tokenize("-")[0].tokenize(".")*.toInteger()
+        versionName("${major}.${minor}.${patch}")
+        versionCode(major * 1000000 + minor * 1000 + patch)
         minSdkVersion(24)
         targetSdkVersion(35)
 
@@ -44,7 +48,6 @@ android {
                     "-DANDROID_WEAK_API_DEFS=ON",
                     "-DCMAKE_CXX_STANDARD=20",
                     "-DCMAKE_CXX_EXTENSIONS=OFF",
-                    "-DAPP_VERSION=${System.getenv('VERSION') ?: '0.0.0'}",
                     // Path to the host-built bank embedding tool, supplied by CI
                     // (or set locally). Falls back to building it for the target
                     // if not provided, which will fail during cross-compilation.
