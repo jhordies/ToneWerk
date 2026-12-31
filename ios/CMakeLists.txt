@@ -50,8 +50,6 @@ include(PamplejuceFunctions)
 # Pass an explicit binary directory because JUCE is outside the ios/ source tree.
 pamplejuce_add_juce("${JUCE_DIR}" JUCE)
 
-add_subdirectory("${ENGINE_DIR}" engine)
-
 # ── iOS juce_add_plugin options ──────────────────────────────────────────────
 set(IOS_OPTIONS)
 pamplejuce_ios_plugin_options(IOS_OPTIONS
@@ -89,16 +87,17 @@ juce_add_binary_data(ToneWerkAssets SOURCES
     "${DEMO_DIR}/ToneWerk-Blues.mid")
 set_target_properties(ToneWerkAssets PROPERTIES POSITION_INDEPENDENT_CODE ON)
 
-# Auto-discover pmp engines — shared with the Android build.
-include("${CMAKE_CURRENT_SOURCE_DIR}/../android/discover_engines.cmake")
+# Engine static libs (tines, reeds, hybrid, modal, la, soundengines, mk8fx)
+# are built by engine/CMakeLists.txt via add_subdirectory below.
+# TONEWERK_EMBED_BANK_EXECUTABLE is passed at configure time so engine/
+# uses the host-built tool instead of trying to build it for iOS.
+add_subdirectory("${ENGINE_DIR}" engine)
 
 file(GLOB_RECURSE TONEWERK_SOURCES "${SOURCE_DIR}/*.cpp")
 
 target_sources("${PROJECT_NAME}" PRIVATE
     "${CMAKE_CURRENT_SOURCE_DIR}/IOSBridge.mm"
-    ${TONEWERK_SOURCES}
-    ${ALL_ENGINE_SOURCES}
-    ${HYBRID_BANK_SOURCES})
+    ${TONEWERK_SOURCES})
 
 target_compile_features("${PROJECT_NAME}" PRIVATE cxx_std_20)
 
@@ -122,5 +121,3 @@ target_link_libraries("${PROJECT_NAME}" PRIVATE
     juce_gui_extra
     juce::juce_recommended_config_flags
     juce::juce_recommended_warning_flags)
-
-apply_engine_flags()
