@@ -99,6 +99,7 @@ jobs:
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
               -scheme "$SCHEME" \
               -configuration Release -sdk iphoneos \
+              -destination "generic/platform=iOS" \
               CODE_SIGN_IDENTITY="Apple Distribution" \
               PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_SPECIFIER" \
               archive -archivePath Builds/ios/ToneWerk.xcarchive
@@ -106,6 +107,7 @@ jobs:
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
               -scheme "$SCHEME" \
               -configuration Release -sdk iphoneos \
+              -destination "generic/platform=iOS" \
               CODE_SIGN_IDENTITY=- build
           fi
 
