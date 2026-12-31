@@ -51,6 +51,15 @@ endforeach()
 # Apply per-engine compile flags after the target exists.
 # Call this macro once after add_library().
 macro(apply_engine_flags)
+    # la engine: not a pmp engine (no namespace), but its adapter needs
+    # the la/ and la/include/ directories which aren't set by any target.
+    if(EXISTS "${ENGINE_DIR}/la/la" AND EXISTS "${ENGINE_DIR}/adapters/la_engine.cpp")
+        set_source_files_properties(
+            "${ENGINE_DIR}/adapters/la_engine.cpp"
+            PROPERTIES
+                INCLUDE_DIRECTORIES "${ENGINE_DIR}/la;${ENGINE_DIR}/la/include")
+    endif()
+
     file(GLOB _engine_dirs_2 RELATIVE "${ENGINE_DIR}" "${ENGINE_DIR}/*/")
     foreach(_name ${_engine_dirs_2})
         list(FIND _EXCLUDED_ENGINE_DIRS "${_name}" _excluded2)
