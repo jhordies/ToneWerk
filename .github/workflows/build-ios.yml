@@ -45,6 +45,14 @@ jobs:
       - name: Read version
         run: echo "VERSION=$(cat VERSION)" >> $GITHUB_ENV
 
+      - name: Build host tool (embed_bank)
+        run: |
+          export PATH="/opt/homebrew/bin:$PATH"
+          cmake -B Builds/host-tools -S engine/tools \
+            -DCMAKE_BUILD_TYPE=Release
+          cmake --build Builds/host-tools --target embed_bank
+          echo "EMBED_BANK=$PWD/Builds/host-tools/embed_bank" >> $GITHUB_ENV
+
       - name: Configure
         run: |
           # Ensure Homebrew cmake takes precedence over the system one
@@ -53,6 +61,7 @@ jobs:
             -DCMAKE_SYSTEM_NAME=iOS \
             -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
             -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DTONEWERK_EMBED_BANK_EXECUTABLE="$EMBED_BANK" \
             -DTONEWERK_LTO=${{ startsWith(github.ref, 'refs/tags/v') && 'ON' || 'OFF' }} \
             -DCMAKE_C_COMPILER_LAUNCHER=sccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
