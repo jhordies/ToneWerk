@@ -31,6 +31,9 @@ jobs:
     name: iOS
     runs-on: [self-hosted, macos]
 
+    env:
+      HAS_SIGNING: ${{ secrets.IOS_CERTIFICATE_P12 != '' }}
+
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -53,7 +56,7 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=sccache
 
       - name: Set up signing
-        if: ${{ secrets.IOS_CERTIFICATE_P12 != '' }}
+        if: env.HAS_SIGNING == 'true'
         env:
           IOS_CERTIFICATE_P12:       ${{ secrets.IOS_CERTIFICATE_P12 }}
           IOS_CERTIFICATE_PASSWORD:  ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
@@ -96,7 +99,7 @@ jobs:
           fi
 
       - name: Export IPA
-        if: ${{ secrets.IOS_CERTIFICATE_P12 != '' }}
+        if: env.HAS_SIGNING == 'true'
         env:
           IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
         run: |
