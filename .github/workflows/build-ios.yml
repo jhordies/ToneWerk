@@ -29,7 +29,7 @@ defaults:
 jobs:
   build-ios:
     name: iOS
-    runs-on: macos-15
+    runs-on: [self-hosted, macos]
 
     steps:
       - name: Checkout
