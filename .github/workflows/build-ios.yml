@@ -121,7 +121,7 @@ jobs:
               -configuration Release \
               -sdk "$IOS_SDK" \
               -destination "generic/platform=iOS" \
-              DEVELOPMENT_TEAM="AX5T65P97R" \
+              DEVELOPMENT_TEAM="38WFK3S4JB" \
               CODE_SIGN_IDENTITY="Apple Development" \
               PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_SPECIFIER" \
               -allowProvisioningUpdates \
