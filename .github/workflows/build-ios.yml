@@ -69,9 +69,10 @@ jobs:
       - name: Set up signing
         if: env.HAS_SIGNING == 'true'
         env:
-          IOS_CERTIFICATE_P12:       ${{ secrets.IOS_CERTIFICATE_P12 }}
-          IOS_CERTIFICATE_PASSWORD:  ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
-          IOS_PROVISIONING_PROFILE:  ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          IOS_CERTIFICATE_P12:           ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_CERTIFICATE_PASSWORD:      ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE:      ${{ secrets.IOS_PROVISIONING_PROFILE }}
+          IOS_PROVISIONING_PROFILE_AUV3: ${{ secrets.IOS_PROVISIONING_PROFILE_AUV3 }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           password=$(uuidgen)
@@ -89,6 +90,8 @@ jobs:
           mkdir -p ~/Library/MobileDevice/Provisioning\ Profiles
           printf '%s' "$IOS_PROVISIONING_PROFILE" | base64 --decode \
             > ~/Library/MobileDevice/Provisioning\ Profiles/ToneWerk.mobileprovision
+          printf '%s' "$IOS_PROVISIONING_PROFILE_AUV3" | base64 --decode \
+            > ~/Library/MobileDevice/Provisioning\ Profiles/ToneWerkAUv3.mobileprovision
 
       - name: List schemes
         run: |
@@ -103,8 +106,10 @@ jobs:
 
       - name: Build
         env:
-          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
-          IOS_PROFILE_SPECIFIER: ${{ secrets.IOS_PROFILE_SPECIFIER }}
+          IOS_CERTIFICATE_P12:           ${{ secrets.IOS_CERTIFICATE_P12 }}
+          IOS_PROFILE_SPECIFIER:         ${{ secrets.IOS_PROFILE_SPECIFIER }}
+          IOS_PROFILE_SPECIFIER_AUV3:    ${{ secrets.IOS_PROFILE_SPECIFIER_AUV3 }}
+          DEVELOPMENT_TEAM:              ${{ secrets.IOS_TEAM_ID }}
         run: |
           # Derive the standalone scheme name from what JUCE actually generated
           SCHEME=$(xcodebuild -project Builds/ios/ToneWerk.xcodeproj -list 2>&1 \
@@ -117,8 +122,10 @@ jobs:
               -configuration Release \
               -sdk "$IOS_SDK" \
               -destination "generic/platform=iOS" \
-              CODE_SIGN_IDENTITY="Apple Distribution" \
+              DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
+              CODE_SIGN_IDENTITY="Apple Development" \
               PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_SPECIFIER" \
+              -allowProvisioningUpdates \
               archive -archivePath Builds/ios/ToneWerk.xcarchive
           else
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
