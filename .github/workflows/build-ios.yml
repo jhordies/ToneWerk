@@ -116,6 +116,7 @@ jobs:
             | xargs)
           echo "Using scheme: $SCHEME"
           if [ -n "$IOS_CERTIFICATE_P12" ]; then
+            rm -rf Builds/ios/ToneWerk.xcarchive
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
               -scheme "$SCHEME" \
               -configuration Release \
