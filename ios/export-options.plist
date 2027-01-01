@@ -3,19 +3,12 @@
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>method</key>
-    <string>debugging</string>
+    <key>destination</key>
+    <string>export</string>
     <key>teamID</key>
     <string>38WFK3S4JB</string>
-    <key>provisioningProfiles</key>
-    <dict>
-        <key>eu.geekaboo.ToneWerk</key>
-        <string>ToneWerk</string>
-        <key>eu.geekaboo.ToneWerk.auvplugin</key>
-        <string>ToneWerkAUv3</string>
-    </dict>
     <key>signingStyle</key>
-    <string>manual</string>
+    <string>automatic</string>
     <key>stripSwiftSymbols</key>
     <true/>
 </dict>
