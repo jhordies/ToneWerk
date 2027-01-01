@@ -142,10 +142,26 @@ jobs:
         env:
           IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
         run: |
+          cat > "$RUNNER_TEMP/export-options.plist" << 'EOF'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+              <key>destination</key>
+              <string>export</string>
+              <key>teamID</key>
+              <string>38WFK3S4JB</string>
+              <key>signingStyle</key>
+              <string>automatic</string>
+              <key>stripSwiftSymbols</key>
+              <true/>
+          </dict>
+          </plist>
+          EOF
           xcodebuild -exportArchive \
             -archivePath Builds/ios/ToneWerk.xcarchive \
             -exportPath Builds/ios/export \
-            -exportOptionsPlist ios/export-options.plist
+            -exportOptionsPlist "$RUNNER_TEMP/export-options.plist"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
