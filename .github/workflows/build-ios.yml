@@ -109,8 +109,9 @@ jobs:
           IOS_CERTIFICATE_P12:           ${{ secrets.IOS_CERTIFICATE_P12 }}
           IOS_PROFILE_SPECIFIER:         ${{ secrets.IOS_PROFILE_SPECIFIER }}
           IOS_PROFILE_SPECIFIER_AUV3:    ${{ secrets.IOS_PROFILE_SPECIFIER_AUV3 }}
-          DEVELOPMENT_TEAM:              ${{ secrets.IOS_TEAM_ID }}
+          DEVELOPMENT_TEAM:              "38WFK3S4JB"
         run: |
+          rm -rf Builds/ios/ToneWerk.xcarchive
           # Derive the standalone scheme name from what JUCE actually generated
           SCHEME=$(xcodebuild -project Builds/ios/ToneWerk.xcodeproj -list 2>&1 \
             | awk '/Schemes:/{found=1; next} found && /Standalone/{print; exit}' \
@@ -141,8 +142,6 @@ jobs:
 
       - name: Export IPA
         if: env.HAS_SIGNING == 'true'
-        env:
-          IOS_CERTIFICATE_P12: ${{ secrets.IOS_CERTIFICATE_P12 }}
         run: |
           xcodebuild -exportArchive \
             -archivePath Builds/ios/ToneWerk.xcarchive \
@@ -153,9 +152,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ToneWerk-${{ env.VERSION }}-iOS
-          path: |
-            Builds/ios/export/ToneWerk.ipa
-            Builds/ios/**/*.app
+          path: Builds/ios/export/ToneWerk.ipa
           if-no-files-found: warn
 
       - name: Remove signing keychain
