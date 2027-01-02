@@ -123,6 +123,8 @@ jobs:
               -destination "generic/platform=iOS" \
               DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
               CODE_SIGN_IDENTITY="Apple Development" \
+              SKIP_INSTALL=NO \
+              INSTALL_PATH=/Applications \
               -allowProvisioningUpdates \
               archive -archivePath Builds/ios/ToneWerk.xcarchive
           else
