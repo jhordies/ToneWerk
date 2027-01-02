@@ -140,8 +140,25 @@ jobs:
       - name: Export IPA
         if: env.HAS_SIGNING == 'true'
         run: |
+          ARCHIVE=Builds/ios/ToneWerk.xcarchive
+          APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          BUNDLE_ID=$(defaults read "$APP/Info" CFBundleIdentifier)
+          VERSION=$(defaults read "$APP/Info" CFBundleShortVersionString)
+          BUILD=$(defaults read "$APP/Info" CFBundleVersion)
+          SIGN_ID=$(codesign -dvv "$APP" 2>&1 | awk -F= '/^Authority=Apple Development/{print $2; exit}')
+          TEAM=$(codesign -dvv "$APP" 2>&1 | awk -F= '/^TeamIdentifier/{print $2; exit}')
+          # Inject ApplicationProperties so xcodebuild -exportArchive can enumerate
+          # distribution methods (CMake-generated projects omit this from Info.plist).
+          /usr/libexec/PlistBuddy -c "Add :ApplicationProperties dict" "$ARCHIVE/Info.plist" 2>/dev/null || true
+          /usr/libexec/PlistBuddy \
+            -c "Set :ApplicationProperties:CFBundleIdentifier $BUNDLE_ID" \
+            -c "Set :ApplicationProperties:CFBundleShortVersionString $VERSION" \
+            -c "Set :ApplicationProperties:CFBundleVersion $BUILD" \
+            -c "Set :ApplicationProperties:SigningIdentity $SIGN_ID" \
+            -c "Set :ApplicationProperties:Team $TEAM" \
+            "$ARCHIVE/Info.plist"
           xcodebuild -exportArchive \
-            -archivePath Builds/ios/ToneWerk.xcarchive \
+            -archivePath "$ARCHIVE" \
             -exportPath Builds/ios/export \
             -exportOptionsPlist ios/export-options.plist
 
