@@ -4,7 +4,7 @@
 <plist version="1.0">
 <dict>
     <key>method</key>
-    <string>development</string>
+    <string>release-testing</string>
     <key>teamID</key>
     <string>38WFK3S4JB</string>
     <key>signingStyle</key>
