@@ -142,9 +142,9 @@ jobs:
         run: |
           ARCHIVE=Builds/ios/ToneWerk.xcarchive
           APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
-          BUNDLE_ID=$(defaults read "$APP/Info" CFBundleIdentifier)
-          VERSION=$(defaults read "$APP/Info" CFBundleShortVersionString)
-          BUILD=$(defaults read "$APP/Info" CFBundleVersion)
+          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
           SIGN_ID=$(codesign -dvv "$APP" 2>&1 | awk -F= '/^Authority=Apple Development/{print $2; exit}')
           TEAM=$(codesign -dvv "$APP" 2>&1 | awk -F= '/^TeamIdentifier/{print $2; exit}')
           # Inject ApplicationProperties so xcodebuild -exportArchive can enumerate
