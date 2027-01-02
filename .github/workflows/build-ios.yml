@@ -107,22 +107,21 @@ jobs:
       - name: Build
         env:
           IOS_CERTIFICATE_P12:           ${{ secrets.IOS_CERTIFICATE_P12 }}
-          IOS_PROFILE_SPECIFIER:         ${{ secrets.IOS_PROFILE_SPECIFIER }}
-          IOS_PROFILE_SPECIFIER_AUV3:    ${{ secrets.IOS_PROFILE_SPECIFIER_AUV3 }}
+          DEVELOPMENT_TEAM:              "38WFK3S4JB"
         run: |
+          rm -rf Builds/ios/ToneWerk.xcarchive
           # Derive the standalone scheme name from what JUCE actually generated
           SCHEME=$(xcodebuild -project Builds/ios/ToneWerk.xcodeproj -list 2>&1 \
             | awk '/Schemes:/{found=1; next} found && /Standalone/{print; exit}' \
             | xargs)
           echo "Using scheme: $SCHEME"
           if [ -n "$IOS_CERTIFICATE_P12" ]; then
-            rm -rf Builds/ios/ToneWerk.xcarchive
             xcodebuild -project Builds/ios/ToneWerk.xcodeproj \
               -scheme "$SCHEME" \
               -configuration Release \
               -sdk "$IOS_SDK" \
               -destination "generic/platform=iOS" \
-              DEVELOPMENT_TEAM="38WFK3S4JB" \
+              DEVELOPMENT_TEAM="$DEVELOPMENT_TEAM" \
               CODE_SIGN_IDENTITY="Apple Development" \
               -allowProvisioningUpdates \
               archive -archivePath Builds/ios/ToneWerk.xcarchive
@@ -138,13 +137,22 @@ jobs:
               build
           fi
 
+      - name: Package IPA
+        if: env.HAS_SIGNING == 'true'
+        run: |
+          ARCHIVE=Builds/ios/ToneWerk.xcarchive
+          APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
+          mkdir -p Builds/ios/export/Payload
+          cp -r "$APP" Builds/ios/export/Payload/
+          cd Builds/ios/export
+          zip -qr ToneWerk.ipa Payload/
+          rm -rf Payload
+
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: ToneWerk-${{ env.VERSION }}-iOS
-          path: |
-            Builds/ios/ToneWerk.xcarchive
-            Builds/ios/**/*.app
+          path: Builds/ios/export/ToneWerk.ipa
           if-no-files-found: warn
 
       - name: Remove signing keychain
@@ -166,4 +174,4 @@ jobs:
             Unofficial iOS build of ToneWerk, made from the jhordies fork. Not made or supported by Michi71.
             Report problems at https://github.com/jhordies/ToneWerk/issues, not in the upstream repository.
           make_latest: false
-          files: '**/*.xcarchive'
+          files: '*/*.ipa'

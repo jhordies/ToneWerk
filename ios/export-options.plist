@@ -3,8 +3,8 @@
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>destination</key>
-    <string>export</string>
+    <key>method</key>
+    <string>release-testing</string>
     <key>teamID</key>
     <string>38WFK3S4JB</string>
     <key>signingStyle</key>
