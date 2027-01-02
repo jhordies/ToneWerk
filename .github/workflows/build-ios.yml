@@ -137,30 +137,16 @@ jobs:
               build
           fi
 
-      - name: Export IPA
+      - name: Package IPA
         if: env.HAS_SIGNING == 'true'
         run: |
           ARCHIVE=Builds/ios/ToneWerk.xcarchive
           APP=$(find "$ARCHIVE/Products/Applications" -maxdepth 1 -name "*.app" | head -1)
-          BUNDLE_ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist")
-          VERSION=$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist")
-          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
-          SIGN_ID=$(codesign -dvv "$APP" 2>&1 | awk -F= '/^Authority=Apple Development/{print $2; exit}')
-          TEAM=$(codesign -dvv "$APP" 2>&1 | awk -F= '/^TeamIdentifier/{print $2; exit}')
-          # Inject ApplicationProperties so xcodebuild -exportArchive can enumerate
-          # distribution methods (CMake-generated projects omit this from Info.plist).
-          /usr/libexec/PlistBuddy -c "Add :ApplicationProperties dict" "$ARCHIVE/Info.plist" 2>/dev/null || true
-          /usr/libexec/PlistBuddy \
-            -c "Add :ApplicationProperties:CFBundleIdentifier string $BUNDLE_ID" \
-            -c "Add :ApplicationProperties:CFBundleShortVersionString string $VERSION" \
-            -c "Add :ApplicationProperties:CFBundleVersion string $BUILD" \
-            -c "Add :ApplicationProperties:SigningIdentity string $SIGN_ID" \
-            -c "Add :ApplicationProperties:Team string $TEAM" \
-            "$ARCHIVE/Info.plist"
-          xcodebuild -exportArchive \
-            -archivePath "$ARCHIVE" \
-            -exportPath Builds/ios/export \
-            -exportOptionsPlist ios/export-options.plist
+          mkdir -p Builds/ios/export/Payload
+          cp -r "$APP" Builds/ios/export/Payload/
+          cd Builds/ios/export
+          zip -qr ToneWerk.ipa Payload/
+          rm -rf Payload
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
