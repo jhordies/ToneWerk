@@ -151,11 +151,11 @@ jobs:
           # distribution methods (CMake-generated projects omit this from Info.plist).
           /usr/libexec/PlistBuddy -c "Add :ApplicationProperties dict" "$ARCHIVE/Info.plist" 2>/dev/null || true
           /usr/libexec/PlistBuddy \
-            -c "Set :ApplicationProperties:CFBundleIdentifier $BUNDLE_ID" \
-            -c "Set :ApplicationProperties:CFBundleShortVersionString $VERSION" \
-            -c "Set :ApplicationProperties:CFBundleVersion $BUILD" \
-            -c "Set :ApplicationProperties:SigningIdentity $SIGN_ID" \
-            -c "Set :ApplicationProperties:Team $TEAM" \
+            -c "Add :ApplicationProperties:CFBundleIdentifier string $BUNDLE_ID" \
+            -c "Add :ApplicationProperties:CFBundleShortVersionString string $VERSION" \
+            -c "Add :ApplicationProperties:CFBundleVersion string $BUILD" \
+            -c "Add :ApplicationProperties:SigningIdentity string $SIGN_ID" \
+            -c "Add :ApplicationProperties:Team string $TEAM" \
             "$ARCHIVE/Info.plist"
           xcodebuild -exportArchive \
             -archivePath "$ARCHIVE" \
