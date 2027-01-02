@@ -7,15 +7,8 @@
     <string>development</string>
     <key>teamID</key>
     <string>38WFK3S4JB</string>
-    <key>provisioningProfiles</key>
-    <dict>
-        <key>eu.geekaboo.ToneWerk</key>
-        <string>ToneWerk</string>
-        <key>eu.geekaboo.ToneWerk.auvplugin</key>
-        <string>ToneWerkAUv3</string>
-    </dict>
     <key>signingStyle</key>
-    <string>manual</string>
+    <string>automatic</string>
     <key>stripSwiftSymbols</key>
     <true/>
 </dict>
