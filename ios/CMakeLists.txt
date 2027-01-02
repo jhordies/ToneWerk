@@ -77,6 +77,21 @@ juce_add_plugin("${PROJECT_NAME}"
 pamplejuce_ios_auv3_bundle_id("${PROJECT_NAME}" "${BUNDLE_ID}.auvplugin")
 pamplejuce_ios_archive_settings("${PROJECT_NAME}")
 
+# Ensure xcodebuild archive populates ApplicationProperties in the xcarchive
+# Info.plist. CMake-generated projects default to SKIP_INSTALL=YES / empty
+# INSTALL_PATH, which prevents -exportArchive from enumerating distribution
+# methods ("expected one {}").
+# Only the Standalone app needs SKIP_INSTALL=NO; the AUv3 is embedded inside it.
+if (TARGET "${PROJECT_NAME}_Standalone")
+    set_target_properties("${PROJECT_NAME}_Standalone" PROPERTIES
+        XCODE_ATTRIBUTE_SKIP_INSTALL "NO"
+        XCODE_ATTRIBUTE_INSTALL_PATH "/Applications")
+endif ()
+if (TARGET "${PROJECT_NAME}_AUv3")
+    set_target_properties("${PROJECT_NAME}_AUv3" PROPERTIES
+        XCODE_ATTRIBUTE_SKIP_INSTALL "YES")
+endif ()
+
 # ── Sources ──────────────────────────────────────────────────────────────────
 juce_add_binary_data(ToneWerkAssets SOURCES
     "${ASSETS_DIR}/background.jpg"
